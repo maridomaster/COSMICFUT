@@ -38,7 +38,7 @@ export {
   type SupermundialMode, type QualifyInput, type ContinentalBuild, type ContinentalSeasonOptions,
 } from './continental';
 export {
-  FINANCE, suggestedTicketPrice, ticketPriceOf, ticketDemandFactor, ticketSales, setTicketPrice, maxLoan, loanInterest,
+  FINANCE, suggestedTicketPrice, ticketPriceOf, ticketDemandFactor, ticketSales, setTicketPrice, maxLoan, loanInterest, boardFinancePressure,
   takeLoan, repayLoan, stadiumWorkDays, stadiumExpansionCost, expandStadium, luvaAmount, chargeLuva, payOffLuva, monthlyLuvas,
   processMonthlyFinance, processStadiumWorks, financeOverview, homeTicketDemand, resultAttendance, type FinanceResult,
 } from './finance';

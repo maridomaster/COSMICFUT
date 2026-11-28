@@ -35,6 +35,7 @@ import { addDays } from './schedule';
 import { computeStandings } from './standings';
 import { clubSeason } from './timeline';
 import { coachMonthlyFor } from './econ';
+import { boardFinancePressure } from './finance';
 import { fmtMoneyShort } from '../money';
 
 /** Parâmetros da carreira do técnico. Limiares 79/43, 7 dias, 6 meses, 30 dias e multa de 6 salários: original. */
@@ -689,7 +690,9 @@ export function coachDay(world: WorldState, state: SeasonState, played: { fixtur
     const b = cc.board;
     if (b && cc.coach.clubId) {
       adjust(b, (55 - b.stability) * 0.02, (55 - b.boardConfidence) * 0.02, (55 - b.fanConfidence) * 0.02);
-      if ((state.clubs[cc.coach.clubId]?.balance ?? 0) < 0) adjust(b, -1, -2, 0);
+      // (28/11) gastar mais do que pode: caixa no vermelho (pelo tamanho do buraco) e dívida no teto pesam toda semana
+      const fp = boardFinancePressure(state, cc.coach.clubId);
+      if (fp < 0) adjust(b, fp * 0.5, fp, 0);
     }
     for (const id of Object.keys(cc.aiCoaches).sort()) {
       const ai = cc.aiCoaches[id];

@@ -420,3 +420,22 @@ export function financeOverview(state: SeasonState, clubId: string) {
 function fmt(v: number): string {
   return fmtMoneyShort(v);
 }
+
+/**
+ * (28/11) Pressão das finanças sobre a diretoria (por semana, ≤ 0): caixa negativo pesa conforme o tamanho do buraco
+ * em relação ao limite de crédito (no limite: −4/semana; o dobro do limite: −7) e empréstimo perto do teto do banco
+ * soma −1. Junto com uma campanha ruim, leva à demissão (solo: confiança da diretoria/estabilidade; online: confiança).
+ */
+export function boardFinancePressure(state: SeasonState, clubId: string): number {
+  const c = state.clubs[clubId];
+  if (!c) return 0;
+  const info = state.clubInfo?.[clubId];
+  let p = 0;
+  if (c.balance < 0) {
+    const limit = Math.max(1, info?.creditLimit ?? (info?.revenue ? info.revenue * 0.1 : 5_000_000));
+    p -= 1 + 3 * Math.min(2, -c.balance / limit);
+  }
+  const cap = maxLoan(info?.reputation, info?.revenue, c.morale);
+  if ((c.loan ?? 0) > 0.6 * cap) p -= 1;
+  return Math.round(p * 10) / 10;
+}

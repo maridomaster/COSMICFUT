@@ -29,7 +29,7 @@
  * persistir no snapshot.
  */
 import {
-  COACH, Rng, addDays, clubSeason, computeStandings, currentPosition, requiredReputation, seasonExpectation,
+  COACH, Rng, addDays, boardFinancePressure, clubSeason, computeStandings, currentPosition, requiredReputation, seasonExpectation,
   type CareerData, type Fixture, type MatchResult, type SeasonState, type WorldState,
 } from '@cosmicfut/engine';
 import type { Player } from '@cosmicfut/shared';
@@ -405,7 +405,8 @@ export function jobsDay(j: OnlineJobs, world: WorldState, s: SeasonState, played
   // 2) semanal (segunda-feira): diretoria volta para 55; a IA demite
   const weekly = new Date(`${day}T00:00:00Z`).getUTCDay() === 1;
   if (weekly) {
-    for (const m of managers) if (m.board) m.board.confidence = r1(clamp(m.board.confidence + (55 - m.board.confidence) * 0.02, 0, 100));
+    // (28/11) finanças: caixa no vermelho e dívida no teto derrubam a confiança da diretoria toda semana
+    for (const m of managers) if (m.board) m.board.confidence = r1(clamp(m.board.confidence + (55 - m.board.confidence) * 0.02 + (m.clubId ? boardFinancePressure(s, m.clubId) : 0), 0, 100));
     aiFirings(j, s, data, day, rng);
   }
 

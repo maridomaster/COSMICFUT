@@ -430,3 +430,17 @@ describe('saves de revisões anteriores (Etapa 1: não migram)', () => {
     expect(s2.competitions.some((x) => x.id === 'LIBERTADORES')).toBe(true);
   }, 60_000);
 });
+
+describe('(28/11) finanças pressionam a diretoria', () => {
+  it('caixa no vermelho derruba a confiança toda semana, mais quanto maior o buraco; caixa positivo não', async () => {
+    const { boardFinancePressure } = await import('../src/season/finance');
+    const s0 = next.state;
+    const limit = s0.clubInfo!.palmeiras.creditLimit ?? 1;
+    const at = (bal: number) => boardFinancePressure({ ...s0, clubs: { ...s0.clubs, palmeiras: { ...s0.clubs.palmeiras, balance: bal, loan: 0 } } }, 'palmeiras');
+    expect(at(10_000_000)).toBe(0);
+    expect(at(-limit * 0.2)).toBeLessThan(0);
+    expect(at(-limit)).toBeCloseTo(-4, 1);
+    expect(at(-limit * 3)).toBeCloseTo(-7, 1);
+    expect(at(-limit)).toBeLessThan(at(-limit * 0.2));
+  });
+});
