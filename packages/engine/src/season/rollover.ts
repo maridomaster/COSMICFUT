@@ -710,7 +710,7 @@ export function rolloverSeason(
     if (c.loan || c.luvaDebts?.length || c.ticketPrice != null || c.stadiumWork || (cap !== undefined && cap !== baseCap)) {
       w.finance[id] = {
         ...(c.ticketPrice != null ? { ticketPrice: c.ticketPrice } : {}),
-        ...(c.loan ? { loan: c.loan } : {}),
+        ...(c.loan ? { loan: c.loan, ...(c.loanPaidOn ? { loanPaidOn: c.loanPaidOn } : {}) } : {}),
         ...(c.luvaDebts?.length ? { luvaDebts: c.luvaDebts.map((d) => ({ ...d })) } : {}),
         ...(c.stadiumWork ? { stadiumWork: { ...c.stadiumWork } } : {}),
         ...(cap !== undefined && cap !== baseCap ? { capacity: cap } : {}),

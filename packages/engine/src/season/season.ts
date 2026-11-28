@@ -21,7 +21,7 @@ import { careerSquads } from './career';
 import { academyDay } from './academy';
 import { trainingDay } from './training';
 import { sponsorDay, sponsorMonthlyDelta } from './sponsor';
-import { homeTicketDemand, processMonthlyFinance, processStadiumWorks, resultAttendance, ticketPriceOf } from './finance';
+import { homeTicketDemand, isLoanDay, loanWeeklyRate, processMonthlyFinance, processWeeklyLoan, processStadiumWorks, resultAttendance, ticketPriceOf } from './finance';
 import { continentalCountryOf, linkContinental } from './continental';
 import { linkCompetitions } from './confed';
 import {
@@ -298,6 +298,18 @@ export function advanceDay(
   if (career && state.market) for (const n of sponsorDay(state, squads)) news(n.text, n.clubId);
 
   // 2) finanças mensais
+  // (28/11) empréstimo bancário: juros semanais (segunda-feira) somados à dívida; a taxa sobe sem pagamento
+  if (isLoanDay(date)) {
+    for (const club of Object.values(state.clubs)) {
+      if (!(club.loan && club.loan > 0)) continue;
+      const before = loanWeeklyRate(club, addDays(date, -7));
+      const interest = processWeeklyLoan(club, date);
+      const rate = loanWeeklyRate(club, date);
+      if (isHuman(club.clubId) && interest > 0 && rate > before) {
+        news(`Banco: sem pagamentos há semanas, os juros do empréstimo subiram para ${(rate * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% por semana. Dívida: ${fmtMoneyShort(club.loan)}. Pague parte em Finanças › Bilheteria e gestão.`, club.clubId);
+      }
+    }
+  }
   if (date.endsWith('-01')) {
     // (Etapa 5) empréstimos: quem recebe paga a parte combinada; o dono paga o resto
     const loanOut = state.market ? loanOutWages(state) : null;

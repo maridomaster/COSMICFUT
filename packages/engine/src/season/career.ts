@@ -1000,7 +1000,7 @@ export function createSeasonFromWorld(world: WorldState, data: CareerData, o: Se
       ...(prev?.bans ? { bans: deep(prev.bans) } : {}), ...(prev?.cards ? keepRunningCards(prev.cards, runningIds) : {}),
       finance: keepLedger ? { ...prev!.finance! } : emptyLedger(),
       ...(fin?.ticketPrice != null ? { ticketPrice: fin.ticketPrice } : {}),
-      ...(fin?.loan ? { loan: fin.loan } : {}),
+      ...(fin?.loan ? { loan: fin.loan, ...(fin.loanPaidOn ? { loanPaidOn: fin.loanPaidOn } : {}) } : {}),
       ...(fin?.luvaDebts?.length ? { luvaDebts: fin.luvaDebts.map((d) => ({ ...d })) } : {}),
       ...(fin?.stadiumWork ? { stadiumWork: { ...fin.stadiumWork } } : {}),
       ...(fans !== undefined ? { fanMorale: fans } : {}),

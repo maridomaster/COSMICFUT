@@ -16,7 +16,7 @@ import { intercontinentalFormat, qualifyContinental, qualifiedFrom } from '../sr
 import { forceFinishCompetition, initCompetition } from '../src/season/format';
 import {
   chargeLuva, expandStadium, FINANCE, luvaAmount, maxLoan, processMonthlyFinance, repayLoan, setTicketPrice,
-  suggestedTicketPrice, takeLoan, ticketDemandFactor, loanBlockFor,
+  suggestedTicketPrice, takeLoan, ticketDemandFactor, loanBlockFor, loanWeeklyRate, processWeeklyLoan, isLoanDay,
 } from '../src/season/finance';
 import { MatchSimulation } from '../src/match/simulation';
 import { lightSimulate } from '../src/season/light';
@@ -319,8 +319,9 @@ describe('renovação detalhada e aposentadoria', () => {
 });
 
 describe('economia fiel', () => {
-  // (Etapa 4) bloco = 2,5% da receita em valor redondo (Palmeiras: € 5 mi), juros de 1,2% ao mês (antes 500 mil e 5%)
-  it('empréstimo: blocos pela receita, teto pela reputação/receita, juros de 1,2% ao mês no dia 1', () => {
+  // (Etapa 4) bloco = 2,5% da receita em valor redondo (Palmeiras: € 5 mi)
+  // (28/11) teto pela moral do time; juros SEMANAIS (segunda-feira) somados à dívida, subindo sem pagamento
+  it('empréstimo: blocos pela receita, teto pela moral, juros semanais que sobem sem pagar e zeram ao pagar', () => {
     const s0 = next.state;
     const bal = s0.clubs.palmeiras.balance;
     const block = loanBlockFor(s0.clubInfo!.palmeiras.revenue);
@@ -329,22 +330,38 @@ describe('economia fiel', () => {
     expect(r.error).toBeUndefined();
     expect(r.state.clubs.palmeiras.loan).toBe(2 * block);
     expect(r.state.clubs.palmeiras.balance).toBe(bal + 2 * block);
+    expect(r.state.clubs.palmeiras.loanPaidOn).toBe(s0.date);
     expect(s0.clubs.palmeiras.loan).toBeUndefined(); // puro
-    // (escala real) teto = max(2M × (rep + 1), 25% da receita anual)
-    const cap = maxLoan(s0.clubInfo!.palmeiras.reputation, s0.clubInfo!.palmeiras.revenue);
-    expect(cap).toBeGreaterThanOrEqual(maxLoan(s0.clubInfo!.palmeiras.reputation));
-    expect(takeLoan(s0, 'palmeiras', cap / block + 1).error).toBeTruthy();
+    // teto: moral alta empresta mais, baixa menos
+    const rep = s0.clubInfo!.palmeiras.reputation, rev = s0.clubInfo!.palmeiras.revenue;
+    expect(maxLoan(rep, rev, 90)).toBeGreaterThan(maxLoan(rep, rev, 60));
+    expect(maxLoan(rep, rev, 60)).toBeGreaterThan(maxLoan(rep, rev, 20));
+    const cap = maxLoan(rep, rev, s0.clubs.palmeiras.morale);
+    expect(takeLoan(s0, 'palmeiras', Math.floor(cap / block) + 1).error).toMatch(/moral do time/);
+    // sem juros mensais: agora são semanais
+    expect(processMonthlyFinance(JSON.parse(JSON.stringify(r.state.clubs.palmeiras))).interest).toBe(0);
+    // segunda-feira: juros somados à dívida; a taxa sobe a cada 4 semanas sem pagar
     const c = JSON.parse(JSON.stringify(r.state.clubs.palmeiras));
-    const interest = Math.round(2 * block * FINANCE.loanMonthlyRate);
-    expect(processMonthlyFinance(c).interest).toBe(interest);
+    c.loanPaidOn = '2027-01-04';
+    expect(loanWeeklyRate(c, '2027-01-04')).toBe(FINANCE.loanWeeklyRate);
+    expect(loanWeeklyRate(c, '2027-02-01')).toBeCloseTo(FINANCE.loanWeeklyRate + FINANCE.loanWeeklyStep);
+    expect(loanWeeklyRate(c, '2028-06-01')).toBe(FINANCE.loanWeeklyMax);
+    const i1 = processWeeklyLoan(c, '2027-01-11');
+    expect(i1).toBe(Math.round(2 * block * FINANCE.loanWeeklyRate));
+    expect(c.loan).toBe(2 * block + i1);
+    // pagar zera a escalada
     const p = repayLoan(r.state, 'palmeiras', 1);
     expect(p.state.clubs.palmeiras.loan).toBe(block);
     expect(p.state.clubs.palmeiras.balance).toBe(bal + block);
-    // dívida persiste na virada (WorldState.finance)
+    expect(p.state.clubs.palmeiras.loanPaidOn).toBe(r.state.date);
+    // na simulação: a dívida cresce toda segunda-feira, o caixa não paga juros
     let s = r.state;
     const sq = worldSquads(next.world, base);
-    while (s.date < '2027-02-02') s = advanceDay(s, sq).state;
-    expect(s.clubs.palmeiras.finance!.loanInterest).toBe(-2 * interest); // juros em 01/01 e 01/02
+    let mondays = 0;
+    while (s.date < '2027-02-02') { if (isLoanDay(s.date)) mondays++; s = advanceDay(s, sq).state; }
+    expect(mondays).toBeGreaterThan(3);
+    expect(s.clubs.palmeiras.loan!).toBeGreaterThan(2 * block);
+    expect(s.clubs.palmeiras.finance!.loanInterest ?? 0).toBe(0);
   });
 
   // (Etapa 4) custo por lugar da região (América do Sul: € 3.500; antes 1.000)

@@ -213,27 +213,31 @@ function TicketBox({ season, clubId, ov, busy, run }: { season: SeasonState; clu
 
 function LoanBox({ ov, busy, run, ask }: { ov: Overview; busy: boolean; run: Run; clubId: string; ask: (r: ConfirmRequest) => void }) {
   const block = ov.loanBlock;
-  const rate = ov.loanRate;
+  // (28/11) juros semanais somados à dívida; a taxa sobe a cada 4 semanas sem pagar
+  const rate = ov.loanWeeklyRate;
+  const pctTxt = (r: number) => `${(r * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+  const weekly = Math.round(ov.loan * rate);
   const canTake = ov.loan + block <= ov.maxLoan;
   const repay = Math.min(ov.loan, block);
   const canRepay = ov.loan > 0 && ov.balance >= repay;
   const pct = ov.maxLoan > 0 ? Math.min(100, (ov.loan / ov.maxLoan) * 100) : 0;
   return (
-    <Box icon={<Banknote />} title="Empréstimo bancário" hint={`Blocos de ${fmtMoney(block)} · juros de ${(rate * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% ao mês, cobrados no dia 1`}>
+    <Box icon={<Banknote />} title="Empréstimo bancário" hint={`Blocos de ${fmtMoney(block)} · juros de ${pctTxt(rate)} por semana, somados à dívida; sobem 0,1 ponto a cada 4 semanas sem pagar (até 1%)`}>
       <div className="flex items-end justify-between gap-3">
         <div>
           <div className="text-[11px] text-fg-muted">Dívida</div>
           <div className={cn('tabular text-xl font-extrabold', ov.loan > 0 ? 'text-danger' : '')}>{fmtMoney(ov.loan)}</div>
         </div>
         <div className="text-right">
-          <div className="text-[11px] text-fg-muted">Juros por mês</div>
-          <div className="tabular text-sm font-bold">{fmtMoney(ov.monthlyInterest)}</div>
+          <div className="text-[11px] text-fg-muted">Juros por semana ({pctTxt(rate)})</div>
+          <div className="tabular text-sm font-bold">{fmtMoney(weekly)}</div>
+          {ov.loan > 0 && ov.loanWeeksUnpaid > 0 && <div className={cn('text-[10px]', ov.loanWeeksUnpaid >= 4 ? 'font-semibold text-danger' : 'text-fg-subtle')}>{ov.loanWeeksUnpaid} {ov.loanWeeksUnpaid === 1 ? 'semana' : 'semanas'} sem pagar</div>}
         </div>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3">
         <motion.div className="h-full rounded-full bg-danger" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.6, ease: EASE_OUT }} />
       </div>
-      <div className="mt-1 text-[10px] text-fg-subtle">Teto do banco (35% da receita): {fmtMoney(ov.maxLoan)}</div>
+      <div className="mt-1 text-[10px] text-fg-subtle" data-testid="loan-cap">Teto do banco: {fmtMoney(ov.maxLoan)} — acompanha a moral do time ({Math.round(ov.morale)}): quanto melhor o momento, mais o banco empresta</div>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Button
           variant="outline"
@@ -249,7 +253,7 @@ function LoanBox({ ov, busy, run, ask }: { ov: Overview; busy: boolean; run: Run
                   rows={[
                     ['Caixa', fmtMoney(ov.balance), fmtMoney(ov.balance + block), 'good'],
                     ['Dívida', fmtMoney(ov.loan), fmtMoney(ov.loan + block), 'bad'],
-                    ['Juros por mês', fmtMoney(ov.monthlyInterest), fmtMoney(Math.round((ov.loan + block) * rate)), 'bad'],
+                    ['Juros por semana', fmtMoney(weekly), fmtMoney(Math.round((ov.loan + block) * rate)), 'bad'],
                   ]}
                 />
               ),
@@ -273,7 +277,7 @@ function LoanBox({ ov, busy, run, ask }: { ov: Overview; busy: boolean; run: Run
                   rows={[
                     ['Caixa', fmtMoney(ov.balance), fmtMoney(ov.balance - repay), 'bad'],
                     ['Dívida', fmtMoney(ov.loan), fmtMoney(ov.loan - repay), 'good'],
-                    ['Juros por mês', fmtMoney(ov.monthlyInterest), fmtMoney(Math.round((ov.loan - repay) * rate)), 'good'],
+                    ['Juros por semana', fmtMoney(weekly), fmtMoney(Math.round((ov.loan - repay) * ov.loanWeeklyBase)), 'good'],
                   ]}
                 />
               ),

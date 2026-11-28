@@ -450,8 +450,10 @@ export interface ClubSeasonState {
   /* ── (Fase 2) economia fiel — ver season/finance.ts. Ausentes ⇒ padrão (saves antigos). ── */
   /** preço do ingresso definido pelo humano (ausente/null ⇒ preço sugerido) */
   ticketPrice?: number | null;
-  /** dívida do empréstimo bancário (principal; juros de 5% ao mês cobrados no dia 1) */
+  /** dívida do empréstimo bancário (28/11: juros semanais somados à dívida, ver finance.ts) */
   loan?: number;
+  /** (28/11) data do último pagamento (ou da contratação): a taxa semanal sobe com o tempo sem pagar */
+  loanPaidOn?: string;
   /** luvas parceladas (LuvaDebt do original) */
   luvaDebts?: LuvaDebt[];
   /** obra de expansão do estádio em andamento */
@@ -510,6 +512,7 @@ export interface StadiumWork {
 export interface ClubFinanceWorld {
   ticketPrice?: number | null;
   loan?: number;
+  loanPaidOn?: string;
   luvaDebts?: LuvaDebt[];
   stadiumWork?: StadiumWork | null;
   /** capacidade atual do estádio (após expansões); ausente ⇒ a dos dados */

@@ -27,6 +27,15 @@ export const FINANCE = {
   loanMonthlyRate: 0.012,
   /** teto do empréstimo = loanMaxBase × (reputação + 1) */
   loanMaxBase: 2_000_000,
+  /**
+   * (28/11) juros SEMANAIS somados à dívida (toda segunda-feira): começam em 0,3%/semana (~1,3%/mês) e sobem 0,1 ponto
+   * a cada 4 semanas sem pagar nada, até 1%/semana. Qualquer pagamento zera a escalada.
+   */
+  loanWeeklyRate: 0.003,
+  loanWeeklyStep: 0.001,
+  loanWeeklyMax: 0.01,
+  /** (28/11) o teto do banco acompanha a moral do time: × (0,5 + moral/100) — moral 30 → 80%, 60 → 110%, 90 → 140% */
+  loanMoraleBase: 0.5,
   /** (escala real) teto alternativo = 35% da receita anual (o maior dos dois) */
   loanRevenueShare: 0.35,
   /** (Etapa 4) € por lugar novo (padrão; por região em `seatCostFor`: Europa 6.500, Arábia 5.000, América do Sul 3.500) */
@@ -155,7 +164,12 @@ export function loanBlockFor(revenue: number | undefined): number {
 const blockOf = (state: SeasonState, clubId: string) => loanBlockFor(state.clubInfo?.[clubId]?.revenue);
 
 /** getMaxLoanForReputation: 2M × (rep + 1); (escala real) ou 35% da receita, em blocos do clube. */
-export function maxLoan(reputation: number | undefined, revenue?: number): number {
+export function maxLoan(reputation: number | undefined, revenue?: number, morale?: number): number {
+  const m = morale === undefined ? 1 : FINANCE.loanMoraleBase + Math.max(0, Math.min(100, morale)) / 100;
+  return Math.floor(maxLoanBase(reputation, revenue) * m / loanBlockFor(revenue)) * loanBlockFor(revenue);
+}
+
+function maxLoanBase(reputation: number | undefined, revenue?: number): number {
   const base = FINANCE.loanMaxBase * (Math.max(0, reputation ?? 2) + 1);
   if (!(revenue && revenue > 0)) return base;
   const block = loanBlockFor(revenue);
@@ -167,20 +181,42 @@ export function loanInterest(loan: number | undefined): number {
   return Math.round((loan ?? 0) * FINANCE.loanMonthlyRate);
 }
 
-const ratePct = () => `${(FINANCE.loanMonthlyRate * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+/** (28/11) taxa semanal em vigor: sobe a cada 4 semanas sem pagamento. */
+export function loanWeeklyRate(c: Pick<ClubSeasonState, 'loanPaidOn'>, date: string): number {
+  const since = c.loanPaidOn ?? date;
+  const weeks = Math.max(0, Math.floor((Date.parse(date + 'T00:00:00Z') - Date.parse(since + 'T00:00:00Z')) / (7 * 86400000)));
+  return Math.min(FINANCE.loanWeeklyMax, FINANCE.loanWeeklyRate + FINANCE.loanWeeklyStep * Math.floor(weeks / 4));
+}
+
+/** (28/11) segunda-feira: juros da semana somados à dívida (MUTA o clube). Devolve os juros. */
+export function processWeeklyLoan(c: ClubSeasonState, date: string): number {
+  if (!(c.loan && c.loan > 0)) return 0;
+  const interest = Math.round(c.loan * loanWeeklyRate(c, date));
+  c.loan += interest;
+  return interest;
+}
+
+/** Segunda-feira? (dia dos juros semanais) */
+export function isLoanDay(date: string): boolean {
+  return new Date(date + 'T00:00:00Z').getUTCDay() === 1;
+}
+
+const ratePct = () => `${(FINANCE.loanWeeklyRate * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 
 /** "Pegar empréstimo": toma `blocks` blocos (bloco do clube, `loanBlockFor`). */
 export function takeLoan(state: SeasonState, clubId: string, blocks = 1): FinanceResult {
   const n = Math.floor(blocks);
   const block = blockOf(state, clubId);
   if (n < 1) return { state, error: `Informe ao menos 1 bloco de ${fmt(block)}.` };
-  const cap = maxLoan(state.clubInfo?.[clubId]?.reputation, state.clubInfo?.[clubId]?.revenue);
+  const cap = maxLoan(state.clubInfo?.[clubId]?.reputation, state.clubInfo?.[clubId]?.revenue, state.clubs[clubId]?.morale);
   return withClub(state, clubId, (c, s) => {
     const amount = n * block;
-    if ((c.loan ?? 0) + amount > cap) return `Limite de empréstimo atingido (máximo de ${fmt(cap)} para o clube).`;
+    if ((c.loan ?? 0) + amount > cap) return `Limite de empréstimo atingido: com a moral do time em ${Math.round(c.morale)}, o banco empresta até ${fmt(cap)}.`;
+    // a escalada dos juros conta desde o último pagamento (pegar mais não zera)
+    if (!(c.loan && c.loan > 0)) c.loanPaidOn = s.date;
     c.loan = (c.loan ?? 0) + amount;
     c.balance += amount;
-    s.news.push({ date: s.date, text: `Empréstimo bancário de ${fmt(amount)} contratado. Dívida: ${fmt(c.loan)} (juros de ${ratePct()} ao mês).`, clubId });
+    s.news.push({ date: s.date, text: `Empréstimo bancário de ${fmt(amount)} contratado. Dívida: ${fmt(c.loan)} (juros de ${ratePct()} por semana, somados à dívida; sobem se você não for pagando).`, clubId });
   });
 }
 
@@ -196,6 +232,7 @@ export function repayLoan(state: SeasonState, clubId: string, blocks = 1): Finan
     if (c.balance < amount) return `Saldo insuficiente para pagar ${fmt(amount)}.`;
     c.balance -= amount;
     c.loan = debt - amount;
+    c.loanPaidOn = s.date;
     s.news.push({ date: s.date, text: `Pagamento de ${fmt(amount)} do empréstimo. Dívida restante: ${fmt(c.loan)}.`, clubId });
   });
 }
@@ -288,7 +325,8 @@ export function monthlyLuvas(c: Pick<ClubSeasonState, 'luvaDebts'>): number {
 
 /** Dia 1: juros do empréstimo e parcelas de luvas (MUTA o clube). Retorna o total cobrado. */
 export function processMonthlyFinance(c: ClubSeasonState): { interest: number; luvas: number } {
-  const interest = loanInterest(c.loan);
+  // (28/11) os juros do empréstimo passaram a ser semanais, somados à dívida (processWeeklyLoan)
+  const interest = 0;
   let luvas = 0;
   if (c.luvaDebts?.length) {
     for (const d of c.luvaDebts) {
@@ -362,7 +400,12 @@ export function financeOverview(state: SeasonState, clubId: string) {
     suggestedTicketPrice: suggestedTicketPrice(state, clubId),
     customTicketPrice: c?.ticketPrice ?? null,
     loan: c?.loan ?? 0,
-    maxLoan: maxLoan(rep, state.clubInfo?.[clubId]?.revenue),
+    maxLoan: maxLoan(rep, state.clubInfo?.[clubId]?.revenue, c?.morale),
+    /** (28/11) moral do time (define o teto do banco), taxa semanal em vigor e semanas sem pagar */
+    morale: c?.morale ?? 60,
+    loanWeeklyRate: c ? loanWeeklyRate(c, state.date) : FINANCE.loanWeeklyRate,
+    loanWeeklyBase: FINANCE.loanWeeklyRate,
+    loanWeeksUnpaid: c?.loan && c.loanPaidOn ? Math.floor((Date.parse(state.date + 'T00:00:00Z') - Date.parse(c.loanPaidOn + 'T00:00:00Z')) / (7 * 86400000)) : 0,
     /** (escala real) receita anual de referência e folha inicial (undefined em saves antigos) */
     revenue: state.clubInfo?.[clubId]?.revenue,
     wageBill: state.clubInfo?.[clubId]?.wageBill,
