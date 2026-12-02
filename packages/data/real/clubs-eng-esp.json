@@ -1,20 +1,20 @@
 {
   "machestercity-ing": {
-    "balance": 200000000,
+    "balance": 270000000,
     "revenue": 829000000,
     "wageBill": 490000000,
     "squadValue": 1150000000,
     "confidence": "high"
   },
   "arsenal": {
-    "balance": 150000000,
+    "balance": 450000000,
     "revenue": 821000000,
     "wageBill": 400000000,
     "squadValue": 1250000000,
     "confidence": "high"
   },
   "liverpool-ing": {
-    "balance": 150000000,
+    "balance": 270000000,
     "revenue": 836000000,
     "wageBill": 450000000,
     "squadValue": 1100000000,
