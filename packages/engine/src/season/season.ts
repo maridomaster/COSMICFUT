@@ -15,7 +15,7 @@ import { aggregateBefore, finalRanking, forceFinishCompetition, progressCompetit
 import { resolveConflicts } from './calendar';
 import { lightSimulate, type LightTeam } from './light';
 import { honorBonus } from './awards';
-import { benchPotentialLoss, monthlyDelta, playGrowthFactor } from './players';
+import { benchPotentialLoss, monthlyDelta, PLAY, playGrowthFactor } from './players';
 import { recordCompetitionGoals, recordLines } from './records';
 import { careerSquads } from './career';
 import { academyDay } from './academy';
@@ -664,7 +664,10 @@ function monthlyEvolution(state: SeasonState, squads: (clubId: string) => Player
       const trains = inTraining.has(p.id);
       const rng = new Rng(`${state.seed ?? 'season'}:${state.date}:evo:${p.id}`);
       // (25/11) o potencial é o teto da evolução (só os ícones da Bola de Ouro/Prata somam, nas partidas)
-      const next = Math.max(1, Math.min(99, Math.max(cur, p.potential), cur + monthlyDelta(p.age, cur, p.potential, share, rng, playGrowthFactor(share, games, trains))));
+      // (01/12) emprestado evolui 3× mais rápido (joga mais no clube que recebe); o teto continua o potencial
+      const pf = playGrowthFactor(share, games, trains);
+      const growth = state.market?.contracts[p.id]?.kind === 'loan' ? Math.max(1, pf) * PLAY.loanGrowth : pf;
+      const next = Math.max(1, Math.min(99, Math.max(cur, p.potential), cur + monthlyDelta(p.age, cur, p.potential, share, rng, growth)));
       c.evo[p.id] = Math.round(next * 1000) / 1000;
       const loss = benchPotentialLoss(p.age, share, games, trains);
       if (loss > 0) {

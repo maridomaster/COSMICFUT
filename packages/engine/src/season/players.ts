@@ -113,6 +113,8 @@ export const EVOLUTION = {
  */
 export const PLAY = {
   minGames: 4,
+  /** (01/12) jogador emprestado evolui 3× mais rápido que o normal (até o potencial) */
+  loanGrowth: 3,
   /** [participação mínima, multiplicador do crescimento] (a 1ª que servir) */
   growth: [[0.6, 1.3], [0.35, 1.15], [0.15, 0.85], [0, 0.55]] as [number, number][],
   /** em treino especial: crescimento pelo menos isto */

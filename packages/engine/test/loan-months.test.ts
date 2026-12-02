@@ -64,3 +64,24 @@ describe('(01/12) volta de empréstimo avisa o técnico', () => {
     expect(mailMsg!.read).toBe(false);
   }, 300_000);
 });
+
+describe('(01/12) emprestado evolui 3× mais rápido', () => {
+  it('mesmo jovem: emprestado ganha bem mais no mês, sem passar do potencial', async () => {
+    const { advanceDay } = await import('../src/season/season');
+    const data = loadData();
+    const base = loadBase();
+    const human = 'santos';
+    const c = createCareer({ data, humanClubIds: [human], season: 2026, seed: 'evo-loan', squads: base });
+    const w = worldSquads(c.world, base);
+    const run = (loan: boolean) => {
+      let s = JSON.parse(JSON.stringify(c.state)) as typeof c.state;
+      const p = careerSquads(s, w)(human).filter((x) => x.age <= 21 && x.potential - x.overall >= 6).sort((a, b) => a.id < b.id ? -1 : 1)[0];
+      if (loan) applyTransfer(s, { player: p, fromClubId: human, toClubId: 'saopaulo-bra', fee: 0, wage: p.wage, years: 1, kind: 'loan', loan: { wageShare: 100, months: 12 } });
+      while (s.date < '2026-04-02') s = advanceDay(s, w, {}, { inPlace: true }).state;
+      return { gain: (s.career!.evo[p.id] ?? p.overall) - p.overall, pot: p.potential, evo: s.career!.evo[p.id] ?? p.overall };
+    };
+    const home = run(false), away = run(true);
+    expect(away.gain).toBeGreaterThan(home.gain * 2);
+    expect(away.evo).toBeLessThanOrEqual(away.pot);
+  }, 300_000);
+});
