@@ -2,14 +2,16 @@
  * (Base) Categorias de base do clube: de tempos em tempos a base revela um jogador (overall 60–82, potencial 75–95,
  * o topo é raro; salário sempre pequeno). O técnico promove ao elenco principal ou dispensa; sem decisão, o revelado
  * sai do clube depois de alguns meses. As ações passam pelo adaptador do mercado (solo e online).
+ * (02/12) Peneira às cegas: cada revelação chega como 3 cartas mostrando só a posição; o técnico escolhe 1 (a ação
+ * `promote` num garoto da peneira é a escolha) e só então vê quem veio.
  */
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowUpCircle, Gem, Sprout, UserX } from 'lucide-react';
-import { ACADEMY, type AcademyProspect } from '@cosmicfut/engine';
+import { ArrowUpCircle, Dices, Gem, HelpCircle, Sprout, UserX } from 'lucide-react';
+import { ACADEMY, academySlots, type AcademyProspect } from '@cosmicfut/engine';
 import { useCurrentClub } from '@/app/ClubContext';
 import { useCountryMap } from '@/data/hooks';
-import { fmtDate, fmtMoney } from '@/lib/format';
+import { fmtDate, fmtMoney, POSITION_META } from '@/lib/format';
 import { fadeUp, staggerContainer } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { useSeasonState } from '@/store/season';
@@ -24,7 +26,9 @@ export function AcademyPage() {
   const season = useSeasonState();
   const clubId = bundle.club.id;
   const academy = season.market?.academy?.[clubId];
-  const prospects = academy?.prospects ?? [];
+  const all = academy?.prospects ?? [];
+  const prospects = all.filter((x) => !x.draw);
+  const draws = [...new Set(all.filter((x) => x.draw).map((x) => x.draw!))].map((d) => all.filter((x) => x.draw === d));
   const maxSquad = ACADEMY.squadCap;
   const squadSize = bundle.players.length;
   const actions = useMarketActions();
@@ -41,8 +45,9 @@ export function AcademyPage() {
   const nextIn = academy ? Math.max(0, daysBetween(season.date, academy.next)) : null;
   const meta = [
     `${prospects.length} ${prospects.length === 1 ? 'revelado' : 'revelados'}`,
+    ...(draws.length ? [`${draws.length} ${draws.length === 1 ? 'peneira' : 'peneiras'} para escolher`] : []),
     `elenco ${squadSize}/${maxSquad}`,
-    academy ? (prospects.length >= ACADEMY.maxProspects ? 'base cheia' : nextIn === 0 ? 'nova revelação a qualquer momento' : `próxima revelação em ~${nextIn} dias`) : 'a base começa a revelar jogadores em breve',
+    academy ? (academySlots(academy) >= ACADEMY.maxProspects ? 'base cheia' : nextIn === 0 ? 'nova revelação a qualquer momento' : `próxima revelação em ~${nextIn} dias`) : 'a base começa a revelar jogadores em breve',
   ].join(' · ');
 
   return (
@@ -52,7 +57,7 @@ export function AcademyPage() {
           title="Base"
           eyebrow="Categorias de base"
           meta={meta}
-          description={`De tempos em tempos (a cada ${ACADEMY.gapDays[0]}–${ACADEMY.gapDays[1]} dias) a base revela um jogador de ${ACADEMY.age[0]}–${ACADEMY.age[1]} anos, com overall de ${ACADEMY.ovr[0]} a ${ACADEMY.ovr[1]} e potencial de ${ACADEMY.pot[0]} a ${ACADEMY.pot[1]} (joias raras até ${ACADEMY.gem[1]}) — os melhores são raros. Promova ao elenco principal (contrato de ${ACADEMY.contractYears} anos e salário pequeno) ou dispense. Sem decisão em ${ACADEMY.expireDays} dias, ele deixa o clube. Até ${ACADEMY.maxProspects} revelados esperando.`}
+          description={`De tempos em tempos (a cada ${ACADEMY.gapDays[0]}–${ACADEMY.gapDays[1]} dias) chega uma peneira com ${ACADEMY.drawSize} garotos: você só vê a posição de cada um e escolhe 1 às cegas — é loteria, tem que dar sorte de vir bom. O escolhido é revelado: um jogador de ${ACADEMY.age[0]}–${ACADEMY.age[1]} anos, com overall de ${ACADEMY.ovr[0]} a ${ACADEMY.ovr[1]} e potencial de ${ACADEMY.pot[0]} a ${ACADEMY.pot[1]} (joias raras até ${ACADEMY.gem[1]}) — os melhores são raros. Promova ao elenco principal (contrato de ${ACADEMY.contractYears} anos e salário pequeno) ou dispense. Sem decisão em ${ACADEMY.expireDays} dias, ele deixa o clube. Até ${ACADEMY.maxProspects} revelados esperando.`}
         />
       </motion.div>
 
@@ -63,7 +68,21 @@ export function AcademyPage() {
       )}
       {actions.blocked && <p className="text-sm text-fg-muted">{actions.blocked}</p>}
 
+      {draws.map((g) => (
+        <motion.div key={g[0].draw} variants={fadeUp}>
+          <DrawCard
+            group={g}
+            today={season.date}
+            busy={!!busy}
+            disabled={!!actions.blocked}
+            onPick={(x) => void run(x.player.id, () => actions.promote(x.player.id),
+              `Você tirou ${x.player.name} (${POS_ONE[x.player.position].toLowerCase()}, ${x.player.age} anos): overall ${x.player.overall} e potencial ${x.player.potential}${x.player.potential >= 90 ? ' — uma joia!' : x.player.potential >= 85 ? ' — boa sorte!' : x.player.potential <= 80 ? ' — não foi dessa vez.' : '.'}`)}
+          />
+        </motion.div>
+      ))}
+
       {prospects.length === 0 ? (
+        draws.length ? null : (
         <motion.div variants={fadeUp} className="cf-card grid place-items-center gap-2 p-10 text-center">
           <Sprout className="size-9 text-club-accent" />
           <p className="font-bold">Nenhum jogador revelado agora</p>
@@ -71,6 +90,7 @@ export function AcademyPage() {
             {academy ? `A próxima revelação sai por volta de ${fmtDate(academy.next)}.` : 'Avance alguns dias: a base vai revelar o primeiro jogador.'} Você recebe uma notícia quando aparecer alguém.
           </p>
         </motion.div>
+        )
       ) : (
         <motion.div variants={fadeUp} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {prospects.map((x) => (
@@ -87,6 +107,51 @@ export function AcademyPage() {
         </motion.div>
       )}
     </motion.div>
+  );
+}
+
+const POS_ONE = { GK: 'Goleiro', FB: 'Lateral', CB: 'Zagueiro', MF: 'Meia', FW: 'Atacante' } as const;
+
+function DrawCard({ group, today, busy, disabled, onPick }: {
+  group: AcademyProspect[]; today: string; busy: boolean; disabled: boolean; onPick: (x: AcademyProspect) => void;
+}) {
+  const left = Math.max(0, daysBetween(today, group[0].expiresOn));
+  return (
+    <div className="cf-card space-y-3 p-4 ring-1 ring-club-accent/40" data-testid="academy-draw">
+      <div className="flex flex-wrap items-center gap-2">
+        <Dices className="size-5 text-club-accent" />
+        <span className="font-bold">Peneira da base</span>
+        <span className="text-sm text-fg-muted">Escolha 1 garoto às cegas — os outros vão embora.</span>
+        <span className={cn('ml-auto text-xs font-semibold', left <= 15 ? 'text-warning' : 'text-fg-subtle')}>termina em {left} dias</span>
+      </div>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {group.map((x, i) => {
+          const meta = POSITION_META[x.player.position];
+          return (
+            <motion.button
+              key={x.player.id}
+              type="button"
+              initial={{ opacity: 0, rotateY: 90 }}
+              animate={{ opacity: 1, rotateY: 0 }}
+              transition={{ delay: i * 0.08 }}
+              whileHover={disabled || busy ? undefined : { y: -4 }}
+              whileTap={disabled || busy ? undefined : { scale: 0.97 }}
+              disabled={disabled || busy}
+              onClick={() => onPick(x)}
+              className="group relative flex flex-col items-center gap-2 overflow-hidden rounded-xl border border-line bg-surface-2/40 px-2 py-5 text-center transition-colors hover:border-club-accent disabled:opacity-60"
+              style={{ backgroundImage: `radial-gradient(circle at 50% 0%, color-mix(in oklab, ${meta.color} 22%, transparent), transparent 70%)` }}
+              data-testid="academy-draw-pick"
+            >
+              <HelpCircle className="size-8 text-fg-subtle transition-colors group-hover:text-club-accent" />
+              <PositionChip position={x.player.position} className="h-6 w-12 text-xs" />
+              <span className="text-sm font-bold">{POS_ONE[x.player.position]}</span>
+              <span className="text-[11px] text-fg-subtle">overall e potencial ???</span>
+              <span className="mt-1 rounded-full bg-club-accent/15 px-3 py-1 text-xs font-bold text-club-accent">Escolher</span>
+            </motion.button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

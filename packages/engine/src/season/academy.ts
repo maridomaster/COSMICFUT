@@ -10,6 +10,9 @@
  *  - Nome: DUAS palavras (primeiro nome + sobrenome) comuns da nacionalidade do elenco, pelo quanto aparecem entre os
  *    jogadores desse país (Lucas Silva, João Santos…); nunca repete um revelado anterior nem alguém do elenco.
  *
+ *  - (02/12) Peneira às cegas: cada revelação chega como 3 garotos mostrando só a POSIÇÃO; o técnico escolhe 1 (loteria:
+ *    tem que dar sorte de vir bom) e os outros 2 vão embora. Só o escolhido mostra overall, potencial e o resto.
+ *
  * O estado fica em `state.market.academy` (vai junto no patch online do mercado e atravessa a virada). Tudo
  * determinístico (semente = clube + data + contador).
  */
@@ -51,6 +54,8 @@ export const ACADEMY = {
    * e a base ficaria inútil nos clubes grandes
    */
   squadCap: 45,
+  /** (02/12) garotos por peneira (o técnico escolhe 1 às cegas, só vendo a posição) */
+  drawSize: 3,
   /** nomes já revelados guardados por clube (para nunca repetir) */
   namesKept: 300,
 } as const;
@@ -137,10 +142,10 @@ export function uniqueName(bank: NameBank, used: ReadonlySet<string>, rng: Rng):
 }
 
 /** Gera o revelado (determinístico pela semente do `rng`). */
-export function generateProspect(id: string, name: string, nationalityId: number, rng: Rng, rep = 2): Player {
+export function generateProspect(id: string, name: string, nationalityId: number, rng: Rng, rep = 2, pos?: Position): Player {
   const { overall, potential } = rollAcademyRatings(rng);
   const age = rng.int(ACADEMY.age[0], ACADEMY.age[1]);
-  const position = rng.pick(POSITIONS);
+  const position = pos ?? rng.pick(POSITIONS);
   const traits = rollTraits(position, rng);
   return {
     id, name, position, age, nationalityId,
@@ -155,6 +160,19 @@ export function generateProspect(id: string, name: string, nationalityId: number
 }
 
 const compact = (iso: string) => iso.replace(/-/g, '');
+
+const POS_PT: Record<Position, string> = { GK: 'goleiro', FB: 'lateral', CB: 'zagueiro', MF: 'meia', FW: 'atacante' };
+
+/** Vagas ocupadas na base: cada revelado conta 1; cada peneira pendente (3 garotos) conta 1. */
+export function academySlots(a: Pick<AcademyState, 'prospects'>): number {
+  const draws = new Set<string>();
+  let n = 0;
+  for (const x of a.prospects) {
+    if (!x.draw) n++;
+    else if (!draws.has(x.draw)) { draws.add(x.draw); n++; }
+  }
+  return n;
+}
 
 /**
  * Dia da base (chamado por `advanceDay`, com o mercado já copiado): começa a base dos humanos, tira os revelados
@@ -191,15 +209,16 @@ export function academyDay(state: SeasonState, squads: (clubId: string) => reado
     const gone = a.prospects.filter((x) => x.expiresOn <= date);
     if (gone.length) {
       a.prospects = a.prospects.filter((x) => x.expiresOn > date);
-      for (const g of gone) out.push({ clubId, text: `Base: ${g.player.name} ficou sem espaço e deixou o clube.` });
+      const draws = new Set<string>();
+      for (const g of gone) {
+        if (!g.draw) out.push({ clubId, text: `Base: ${g.player.name} ficou sem espaço e deixou o clube.` });
+        else if (!draws.has(g.draw)) { draws.add(g.draw); out.push({ clubId, text: 'Base: a peneira terminou sem escolha e os garotos foram embora.' }); }
+      }
     }
     if (date < a.next) continue;
     const r = new Rng(`academy:${clubId}:${date}:${a.seq}`);
     a.next = addDays(date, r.int(ACADEMY.gapDays[0], ACADEMY.gapDays[1]));
-    if (a.prospects.length >= ACADEMY.maxProspects) continue;
-    a.seq++;
-    // mesmo formato dos juniores gerados (`:g<n>-<n>`): a virada os guarda como jogadores do mundo, não da base de dados
-    const id = `${clubId}:g${compact(date)}-${a.seq}`;
+    if (academySlots(a) >= ACADEMY.maxProspects) continue;
     const rep = state.clubInfo?.[clubId]?.reputation ?? 2;
     const nat = mainNationality(squads(clubId));
     // nomes já usados pela base (de qualquer clube humano): revelados atuais e anteriores, e o elenco do clube
@@ -208,12 +227,27 @@ export function academyDay(state: SeasonState, squads: (clubId: string) => reado
       for (const y of x.prospects) used.add(norm(y.player.name));
       for (const n of x.names ?? []) used.add(norm(n));
     }
-    const p = generateProspect(id, uniqueName(bankOf(nat), used, r), nat, r, rep);
-    a.names = [...(a.names ?? []), p.name].slice(-ACADEMY.namesKept);
-    a.prospects.push({ player: p, revealedOn: date, expiresOn: addDays(date, ACADEMY.expireDays) });
+    // peneira: 3 garotos de posições diferentes, às cegas (só a posição aparece até a escolha)
+    const draw = `${compact(date)}-${a.seq + 1}`;
+    const free = [...new Set(POSITIONS)];
+    const positions: Position[] = [];
+    for (let i = 0; i < ACADEMY.drawSize; i++) {
+      const left = POSITIONS.filter((x) => free.includes(x));
+      const pos = left.length ? r.pick(left) : r.pick(POSITIONS);
+      positions.push(pos);
+      if (free.includes(pos)) free.splice(free.indexOf(pos), 1);
+    }
+    for (const pos of positions) {
+      a.seq++;
+      // mesmo formato dos juniores gerados (`:g<n>-<n>`): a virada os guarda como jogadores do mundo, não da base de dados
+      const id = `${clubId}:g${compact(date)}-${a.seq}`;
+      const p = generateProspect(id, uniqueName(bankOf(nat), used, r), nat, r, rep, pos);
+      used.add(norm(p.name));
+      a.prospects.push({ player: p, revealedOn: date, expiresOn: addDays(date, ACADEMY.expireDays), draw });
+    }
     out.push({
       clubId,
-      text: `Base: revelado ${p.name} (${p.age} anos), overall ${p.overall} e potencial ${p.potential}${p.potential >= 90 ? ' — uma joia!' : ''}. Promova ou dispense no menu Base.`,
+      text: `Base: chegou uma peneira com ${ACADEMY.drawSize} garotos (${positions.map((x) => POS_PT[x]).join(', ')}). Escolha um às cegas no menu Base — tem que dar sorte de vir bom!`,
     });
   }
   return out;
@@ -225,10 +259,38 @@ function findProspect(state: SeasonState, clubId: string, playerId: string): Aca
   return state.market?.academy?.[clubId]?.prospects.find((x) => x.player.id === playerId);
 }
 
-/** Promove o revelado ao elenco principal (contrato de 3 anos, salário pequeno). */
+/**
+ * (02/12) Escolhe 1 garoto da peneira às cegas: ele é revelado (fica na base para promover ou dispensar) e os outros
+ * da mesma peneira vão embora.
+ */
+export function pickProspect(input: SeasonState, clubId: string, playerId: string): MarketResult {
+  const x = findProspect(input, clubId, playerId);
+  if (!x) return { state: input, error: 'Jogador não está na base.' };
+  if (!x.draw) return { state: input, error: 'Esse jogador já foi revelado.' };
+  const state = clone(input);
+  const a = state.market!.academy![clubId];
+  const draw = x.draw;
+  a.prospects = a.prospects.filter((y) => y.draw !== draw || y.player.id === playerId);
+  const me = a.prospects.find((y) => y.player.id === playerId)!;
+  delete me.draw;
+  const p = me.player;
+  a.names = [...(a.names ?? []), p.name].slice(-ACADEMY.namesKept);
+  state.news.push({
+    date: state.date, clubId,
+    text: `Base: você escolheu ${p.name} (${p.age} anos), overall ${p.overall} e potencial ${p.potential}${p.potential >= 90 ? ' — uma joia!' : ''}. Promova ou dispense no menu Base.`,
+  });
+  return { state };
+}
+
+/**
+ * Promove o revelado ao elenco principal (contrato de 3 anos, salário pequeno). Se ele ainda está numa peneira às
+ * cegas, a ação é a ESCOLHA dele (`pickProspect`) — assim o online usa o mesmo comando.
+ */
 export function promoteProspect(input: SeasonState, squads: (clubId: string) => readonly Player[], clubId: string, playerId: string): MarketResult {
   if (!input.market) return { state: input, error: 'Mercado não inicializado.' };
-  if (!findProspect(input, clubId, playerId)) return { state: input, error: 'Jogador não está na base.' };
+  const found = findProspect(input, clubId, playerId);
+  if (!found) return { state: input, error: 'Jogador não está na base.' };
+  if (found.draw) return pickProspect(input, clubId, playerId);
   if (squads(clubId).length >= ACADEMY.squadCap) return { state: input, error: `O elenco já tem ${ACADEMY.squadCap} jogadores (máximo para promover da base). Venda ou dispense alguém para abrir vaga.` };
   const state = clone(input);
   const m = state.market!;
@@ -245,7 +307,9 @@ export function promoteProspect(input: SeasonState, squads: (clubId: string) => 
 
 /** Dispensa o revelado (sai da base, sem custo). */
 export function releaseProspect(input: SeasonState, clubId: string, playerId: string): MarketResult {
-  if (!findProspect(input, clubId, playerId)) return { state: input, error: 'Jogador não está na base.' };
+  const found = findProspect(input, clubId, playerId);
+  if (!found) return { state: input, error: 'Jogador não está na base.' };
+  if (found.draw) return { state: input, error: 'Escolha um garoto da peneira primeiro.' };
   const state = clone(input);
   const a = state.market!.academy![clubId];
   a.prospects = a.prospects.filter((y) => y.player.id !== playerId);

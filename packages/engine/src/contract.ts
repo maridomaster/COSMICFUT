@@ -1690,6 +1690,11 @@ export interface AcademyProspect {
   revealedOn: string;
   /** sem decisão até esta data, ele deixa o clube */
   expiresOn: string;
+  /**
+   * (02/12) peneira às cegas: cada revelação traz 3 garotos com a MESMA `draw` e só a posição à mostra; o técnico escolhe
+   * 1 (os outros 2 vão embora) e só então vê overall, potencial etc. Ausente ⇒ já revelado.
+   */
+  draw?: string;
 }
 
 /** (Mercado e Orçamentos) Recusas de propostas de um comprador por um jogador (ver transfers/cooldown.ts). */

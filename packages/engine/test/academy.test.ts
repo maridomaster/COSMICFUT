@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/rng';
-import { ACADEMY, academyWage, nameBank, promoteProspect, releaseProspect, rollAcademyRatings, uniqueName } from '../src/season/academy';
+import { ACADEMY, academySlots, academyWage, nameBank, pickProspect, promoteProspect, releaseProspect, rollAcademyRatings, uniqueName } from '../src/season/academy';
 import { careerSquads, createCareer, seasonOver, worldSquads } from '../src/season/career';
 import { nextSeason } from '../src/season/rollover';
 import { releasePlayer } from '../src/transfers/actions';
@@ -55,8 +55,20 @@ describe('base: carreira', () => {
     // ~6 meses: 3+ revelações (intervalo 30–60 dias), no máximo 6 esperando
     expect(a.seq).toBeGreaterThanOrEqual(3);
     expect(a.prospects.length).toBeGreaterThan(0);
-    expect(a.prospects.length).toBeLessThanOrEqual(ACADEMY.maxProspects);
-    expect(state.news.some((n) => n.clubId === human && n.text.startsWith('Base: revelado'))).toBe(true);
+    expect(academySlots(a)).toBeLessThanOrEqual(ACADEMY.maxProspects);
+    expect(state.news.some((n) => n.clubId === human && n.text.startsWith('Base: chegou uma peneira'))).toBe(true);
+    // (02/12) peneira às cegas: 3 garotos de posições diferentes; escolher 1 revela ele e manda os outros embora
+    const draw = a.prospects.find((x) => x.draw)!;
+    const group = a.prospects.filter((x) => x.draw === draw.draw);
+    expect(group).toHaveLength(ACADEMY.drawSize);
+    expect(new Set(group.map((x) => x.player.position)).size).toBe(ACADEMY.drawSize);
+    expect(releaseProspect(state, human, draw.player.id).error).toMatch(/peneira/);
+    const picked = pickProspect(state, human, draw.player.id);
+    expect(picked.error).toBeUndefined();
+    const after = picked.state.market!.academy![human].prospects;
+    expect(after.filter((x) => group.some((g) => g.player.id === x.player.id)).map((x) => x.player.id)).toEqual([draw.player.id]);
+    expect(after.find((x) => x.player.id === draw.player.id)!.draw).toBeUndefined();
+    expect(pickProspect(picked.state, human, draw.player.id).error).toBeTruthy();
     for (const x of a.prospects) {
       expect(x.player.youth).toBe(true);
       expect(x.player.wage).toBeLessThanOrEqual(3000);
@@ -69,7 +81,9 @@ describe('base: carreira', () => {
     expect(again.state.market!.academy![human].prospects.map((x) => x.player)).toEqual(a.prospects.map((x) => x.player));
 
     const sq = () => careerSquads(state, worldSquads(world, base));
-    const promoted = a.prospects[0].player;
+    // a ação "promover" num garoto da peneira é a escolha dele (o online usa o mesmo comando)
+    if (a.prospects[0].draw) state = promoteProspect(state, sq(), human, a.prospects[0].player.id).state;
+    const promoted = state.market!.academy![human].prospects.find((x) => !x.draw)!.player;
     // elenco cheio (limite da base): bloqueia; abre vaga dispensando o pior
     while (sq()(human).length >= ACADEMY.squadCap) {
       expect(promoteProspect(state, sq(), human, promoted.id).error).toMatch(/máximo/);
@@ -83,7 +97,7 @@ describe('base: carreira', () => {
     const inSquad = sq()(human).find((p) => p.id === promoted.id);
     expect(inSquad?.wage).toBe(promoted.wage);
     expect(promoteProspect(state, sq(), human, promoted.id).error).toBeTruthy();
-    const left = state.market!.academy![human].prospects[0];
+    const left = state.market!.academy![human].prospects.find((x) => !x.draw);
     if (left) {
       const d = releaseProspect(state, human, left.player.id);
       expect(d.error).toBeUndefined();
@@ -131,7 +145,7 @@ describe('base: nomes', () => {
     const c = createCareer({ data, humanClubIds: [human], season: 2026, seed: 'nomes', squads: base });
     const { world, state } = runCareer(c.world, c.state, base, data, pools, { until: '2026-12-20' });
     const a = state.market!.academy![human];
-    const names = a.names ?? [];
+    const names = [...(a.names ?? []), ...a.prospects.map((x) => x.player.name)];
     expect(names.length).toBeGreaterThanOrEqual(4);
     expect(new Set(names).size).toBe(names.length);
     const sq = careerSquads(state, worldSquads(world, base));
