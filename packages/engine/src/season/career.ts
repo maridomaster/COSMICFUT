@@ -1054,11 +1054,14 @@ export function createSeasonFromWorld(world: WorldState, data: CareerData, o: Se
     // (Treino) o Centro de Treinamento também
     if (carry.market.training) state.market.training = JSON.parse(JSON.stringify(carry.market.training)) as typeof carry.market.training;
     if (carry.market.sponsor) state.market.sponsor = JSON.parse(JSON.stringify(carry.market.sponsor)) as typeof carry.market.sponsor;
+    if (carry.market.iconsUsed?.length) state.market.iconsUsed = [...carry.market.iconsUsed];
     // (Etapa 5) lista de empréstimo e pré-contratos de jogadores que ainda não mudaram (região que não virou)
     if (carry.market.loanList?.length) state.market.loanList = carry.market.loanList.filter((pid) => state.market!.moves[pid] !== '');
     const pcs = Object.values(carry.market.preContracts ?? {}).filter((pc) => (world.players.club[pc.playerId] ?? baseClubOf(pc.playerId)) === pc.fromClubId);
     if (pcs.length) state.market.preContracts = Object.fromEntries(pcs.map((pc) => [pc.playerId, pc]));
   }
+  // (02/12) ícones que já surgiram no mundo (virada) + os escolhidos na base do trecho anterior
+  if (world.icons?.length) state.market.iconsUsed = [...new Set([...(state.market.iconsUsed ?? []), ...world.icons])];
   // (Mercado e Orçamentos) orçamentos dos humanos: novos no início da temporada do clube; senão atravessam o trecho
   carryBudgets(state, carry, opens);
   return state;

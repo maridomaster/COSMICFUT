@@ -1,3 +1,4 @@
+import { Crown } from 'lucide-react';
 import type { Player, Trait } from '@cosmicfut/shared';
 import { STATUS_META, type LineupStatus } from '@/lib/lineup';
 import { cn } from '@/lib/utils';
@@ -41,9 +42,32 @@ export function StatusChip({ status, compact, className }: { status: LineupStatu
 }
 
 /** (18/11) Estrela 3D ao lado do nome: vermelha = Top Mundial (91+), amarela = Destaque (88–90). */
+/** (02/12) Selo de ÍCONE: regen de uma lenda (dourado, com coroa). */
+export function IconBadge({ player, size = 'sm', className }: { player: Pick<Player, 'icon'>; size?: 'sm' | 'lg'; className?: string }) {
+  if (!player.icon) return null;
+  return (
+    <span
+      title="Ícone: regen de uma lenda do futebol"
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 rounded-full font-black tracking-wider text-[#3b2a00] uppercase',
+        size === 'lg' ? 'h-6 px-2.5 text-[11px]' : 'h-[18px] px-1.5 text-[9px]',
+        className,
+      )}
+      style={{
+        background: 'linear-gradient(135deg, #fff3b0 0%, #f5c542 35%, #d99a1e 65%, #ffe58a 100%)',
+        boxShadow: '0 0 0 1px rgba(255,214,90,.6), 0 0 12px rgba(245,197,66,.45)',
+      }}
+      data-testid="icon-badge"
+    >
+      <Crown className={size === 'lg' ? 'size-3.5' : 'size-3'} strokeWidth={2.5} /> Ícone
+    </span>
+  );
+}
+
 export function PlayerFlags({ player, className }: { player: Player; className?: string }) {
   return (
     <span className={cn('inline-flex shrink-0 items-center gap-1', className)}>
+      <IconBadge player={player} />
       <PlayerTierStar overall={player.overall} size={15} />
       <PlayerHonors playerId={player.id} size={15} />
     </span>

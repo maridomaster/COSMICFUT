@@ -22,6 +22,7 @@ import { Rng } from '../rng';
 import { marketValue, rollTraits } from './players';
 import { addDays } from './schedule';
 import { contractEndsSeason, type MarketResult } from '../transfers/actions';
+import { ICON, freeIcons, makeIconPlayer, pickIcon, usedIcons } from './icons';
 
 export const ACADEMY = {
   /** primeira revelação: entre 10 e 25 dias depois de a base começar */
@@ -237,14 +238,23 @@ export function academyDay(state: SeasonState, squads: (clubId: string) => reado
       positions.push(pos);
       if (free.includes(pos)) free.splice(free.indexOf(pos), 1);
     }
-    for (const pos of positions) {
+    // (02/12) ÍCONE: rara chance de um dos 3 ser o regen de uma lenda do país do clube (sorteio à parte)
+    const ri = new Rng(`academy-icon:${clubId}:${date}:${a.seq}`);
+    const country = state.clubInfo?.[clubId]?.countryId;
+    const icon = ri.chance(ICON.academyChance) ? pickIcon(freeIcons(country, usedIcons(state)), ri) : null;
+    const iconSlot = icon ? ri.int(0, positions.length - 1) : -1;
+    if (icon && !positions.includes(icon.position)) positions[iconSlot] = icon.position;
+    const slot = icon ? (positions.includes(icon.position) ? positions.indexOf(icon.position) : iconSlot) : -1;
+    positions.forEach((pos, k) => {
       a.seq++;
       // mesmo formato dos juniores gerados (`:g<n>-<n>`): a virada os guarda como jogadores do mundo, não da base de dados
       const id = `${clubId}:g${compact(date)}-${a.seq}`;
-      const p = generateProspect(id, uniqueName(bankOf(nat), used, r), nat, r, rep, pos);
+      const p = icon && k === slot
+        ? makeIconPlayer(icon, id, ri, rep, academyWage(ACADEMY.ovr[1]))
+        : generateProspect(id, uniqueName(bankOf(nat), used, r), nat, r, rep, pos);
       used.add(norm(p.name));
       a.prospects.push({ player: p, revealedOn: date, expiresOn: addDays(date, ACADEMY.expireDays), draw });
-    }
+    });
     out.push({
       clubId,
       text: `Base: chegou uma peneira com ${ACADEMY.drawSize} garotos (${positions.map((x) => POS_PT[x]).join(', ')}). Escolha um às cegas no menu Base — tem que dar sorte de vir bom!`,
@@ -275,9 +285,12 @@ export function pickProspect(input: SeasonState, clubId: string, playerId: strin
   delete me.draw;
   const p = me.player;
   a.names = [...(a.names ?? []), p.name].slice(-ACADEMY.namesKept);
+  if (p.icon) state.market!.iconsUsed = [...new Set([...(state.market!.iconsUsed ?? []), p.name])];
   state.news.push({
     date: state.date, clubId,
-    text: `Base: você escolheu ${p.name} (${p.age} anos), overall ${p.overall} e potencial ${p.potential}${p.potential >= 90 ? ' — uma joia!' : ''}. Promova ou dispense no menu Base.`,
+    text: p.icon
+      ? `Base: VOCÊ TIROU UM ÍCONE! ${p.name} (${p.age} anos), overall ${p.overall} e potencial ${p.potential}. Promova no menu Base.`
+      : `Base: você escolheu ${p.name} (${p.age} anos), overall ${p.overall} e potencial ${p.potential}${p.potential >= 90 ? ' — uma joia!' : ''}. Promova ou dispense no menu Base.`,
   });
   return { state };
 }

@@ -103,6 +103,7 @@ export {
   moveDiscipline, migrateDiscipline, type DisciplineEvent,
 } from './discipline';
 export { duplicateGroups, retireDuplicatePlayers, DEDUP_REV } from './dedupe';
+export { ICON, allIcons, freeIcons, type IconDef } from './icons';
 export { ACADEMY, academyDay, academySlots, academyWage, generateProspect, pickProspect, promoteProspect, releaseProspect, rollAcademyRatings } from './academy';
 export { AWARDS, awardWindow, awardCycleOf, leagueLevel, ballonRace, raceLabels, HONOR, honorBonus, honorsOf, silverRanking, computeSilverBalls, computeSeasonAwards, pickTeam } from './awards';
 export { prizeTable, type PrizeRow, type PrizeTableView } from './prizes';

@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import { useGame } from '@/store/game';
 import { Badge } from '@/components/ui/badge';
 import { DeclineArrow, Flag, PositionChip, potentialClass, StatTile } from './bits';
-import { StatusChip, TraitChips } from './player';
+import { StatusChip, TraitChips, IconBadge } from './player';
 
 export interface PlayerDrawerExtras {
   /** botões de ação (ex.: Fazer proposta, Observar, Colocar à venda) */
@@ -153,7 +153,7 @@ function PlayerCard({
               <PositionChip position={p.position} foot={p.side} />
               {showLineupStatus && <StatusChip status={status} />}
             </div>
-            <h2 className="mt-2 text-xl leading-tight font-extrabold tracking-tight">{p.name}</h2>
+            <h2 className="mt-2 flex flex-wrap items-center gap-2 text-xl leading-tight font-extrabold tracking-tight">{p.name}<IconBadge player={p} size="lg" /></h2>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
               <span className="flex items-center gap-1.5">
                 <Flag country={country} />

@@ -753,6 +753,8 @@ export interface HotseatState {
 
 export interface WorldState {
   version: 1;
+  /** (02/12) ícones (lendas) que já surgiram na carreira (nomes) — cada um surge uma vez só. Ver season/icons.ts */
+  icons?: string[];
   /** temporada corrente (a da SeasonState em andamento) */
   season: number;
   startSeason: number;
@@ -1629,6 +1631,8 @@ export interface MarketState {
   training?: Record<string, TrainingState>;
   /** (28/11) patrocínio master dos clubes humanos (clubId → estado). Ver season/sponsor.ts */
   sponsor?: Record<string, SponsorState>;
+  /** (02/12) ícones (lendas) que já surgiram nesta carreira (nomes). Ver season/icons.ts */
+  iconsUsed?: string[];
 }
 
 /** (28/11) Meta de um contrato de patrocínio master: bônus pago no fim da temporada do clube se cumprida. */

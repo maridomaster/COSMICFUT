@@ -18,6 +18,7 @@
 import type { Player } from '@cosmicfut/shared';
 import type { CareerData, ChampionRecord, Competition, PlayerContract, SeasonState, SeasonSummary, WorldState } from '../contract';
 import { Rng } from '../rng';
+import { ICON, freeIcons, makeIconPlayer, pickIcon } from './icons';
 import { baseClubOf, defaultContractEnd, MARKET, type Squads } from '../transfers/market';
 import { clubView, contractDemand, evaluateContract, type ContractDemand } from '../transfers/valuation';
 import { withWageFloor } from '../transfers/wage-floor';
@@ -684,6 +685,41 @@ export function rolloverSeason(
       const extra = Math.min(YOUTH.perYear, YOUTH.academyLimit - youthCount, Math.max(0, YOUTH.squadCap - roster.length));
       addYouth(clubId, roster, extra, false);
     }
+  }
+  // (02/12) ÍCONES: de vez em quando nasce na base de um clube da IA o regen de uma lenda do país dele
+  {
+    const used = new Set<string>([...(w.icons ?? []), ...(m?.iconsUsed ?? [])]);
+    for (const a of Object.values(m?.academy ?? {})) for (const x of a.prospects) if (x.player.icon) used.add(x.player.name);
+    if (aging) {
+      const byCountry = new Map<number, string[]>();
+      for (const clubId of tracked) {
+        const meta = clubMeta.get(clubId);
+        if (!meta || humans.has(clubId) || !rosters.has(clubId)) continue;
+        (byCountry.get(meta.countryId) ?? byCountry.set(meta.countryId, []).get(meta.countryId)!).push(clubId);
+      }
+      for (const [nat, clubs] of [...byCountry].sort((x, y) => x[0] - y[0])) {
+        const free = freeIcons(nat, used);
+        if (!free.length) continue;
+        const ri = new Rng(`${seedR}:icon:${nat}`);
+        if (!ri.chance(Math.min(ICON.worldCountryMax, free.length * ICON.worldPerIcon))) continue;
+        const icon = pickIcon(free, ri)!;
+        // clubes maiores têm mais chance (reputação²)
+        const k = ri.weightedIndex(clubs.map((c) => Math.pow(clubMeta.get(c)?.reputation ?? 1, 2)));
+        const clubId = clubs[Math.max(0, k)];
+        const meta = clubMeta.get(clubId)!;
+        const id = `${clubId}:g${nextYear}-${++wp.seq}`;
+        const y = makeIconPlayer(icon, id, ri, meta.reputation);
+        y.wage = Math.max(300, monthlyWage(y.age, y.overall, meta.reputation));
+        used.add(icon.name);
+        wp.club[id] = clubId;
+        wp.data[id] = y;
+        wp.contractEnd[id] = seasonAfter(clubId) + 3;
+        rosters.get(clubId)!.push(y);
+        sumAge += y.age; sumOvr += y.overall; nPl++;
+        summary.youth.push({ playerId: id, name: y.name, clubId, nationalityId: y.nationalityId, overall: y.overall, potential: y.potential });
+      }
+    }
+    if (used.size) w.icons = [...used].sort();
   }
   // (13/11) elenco mínimo: clube que ficou abaixo de MIN_SQUAD completa com juniores da base
   for (const clubId of tracked) {

@@ -42,6 +42,8 @@ export interface Player {
   value: number; // valor de mercado
   youth: boolean; // veio da lista de base
   tmId: number | null;
+  /** (02/12, só carreira) ÍCONE: regen de uma lenda (nome, país, posição e potencial dela). Ver engine season/icons.ts */
+  icon?: boolean;
   /**
    * (Etapa 5, só carreira) valor dos dados ÷ curva neutra (idade/overall/potencial) no início da carreira — base do
    * "fator de reputação" que mantém os valores curados no 1º dia e decai ~25% por temporada (engine transfers/value.ts).

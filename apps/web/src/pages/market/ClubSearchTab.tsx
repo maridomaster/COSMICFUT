@@ -18,6 +18,7 @@ import { FitScroll } from '@/components/ui/fit-scroll';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Flag, OvrBadge, PositionChip } from '@/components/game/bits';
+import { IconBadge } from '@/components/game/player';
 import { ClubMini } from './common';
 
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -245,6 +246,7 @@ function SquadRow({
           <PositionChip position={p.position} foot={p.side} />
           <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span className="truncate font-semibold">{p.name}</span>
+            <IconBadge player={p} />
             <span className="flex flex-wrap items-center gap-1 text-[10px] text-fg-muted">
               <Flag country={country} />
               {listed && <Tag tone="warning">À venda</Tag>}

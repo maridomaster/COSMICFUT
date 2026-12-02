@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Flag, OvrBadge, PositionChip } from '@/components/game/bits';
 import { useMarketActions } from '@/pages/market/actions';
+import { IconBadge } from '@/components/game/player';
 
 export function AcademyPage() {
   const { bundle } = useCurrentClub();
@@ -76,7 +77,7 @@ export function AcademyPage() {
             busy={!!busy}
             disabled={!!actions.blocked}
             onPick={(x) => void run(x.player.id, () => actions.promote(x.player.id),
-              `Você tirou ${x.player.name} (${POS_ONE[x.player.position].toLowerCase()}, ${x.player.age} anos): overall ${x.player.overall} e potencial ${x.player.potential}${x.player.potential >= 90 ? ' — uma joia!' : x.player.potential >= 85 ? ' — boa sorte!' : x.player.potential <= 80 ? ' — não foi dessa vez.' : '.'}`)}
+              x.player.icon ? `VOCÊ TIROU UM ÍCONE! ${x.player.name} (${POS_ONE[x.player.position].toLowerCase()}, ${x.player.age} anos): overall ${x.player.overall} e potencial ${x.player.potential}.` : `Você tirou ${x.player.name} (${POS_ONE[x.player.position].toLowerCase()}, ${x.player.age} anos): overall ${x.player.overall} e potencial ${x.player.potential}${x.player.potential >= 90 ? ' — uma joia!' : x.player.potential >= 85 ? ' — boa sorte!' : x.player.potential <= 80 ? ' — não foi dessa vez.' : '.'}`)}
           />
         </motion.div>
       ))}
@@ -163,13 +164,14 @@ function ProspectCard({ x, today, busy, disabled, onPromote, onDismiss }: {
   const left = Math.max(0, daysBetween(today, x.expiresOn));
   const gem = p.potential >= 90;
   return (
-    <div className={cn('cf-card flex flex-col gap-3 p-4', gem && 'ring-1 ring-club-accent/50')} data-testid="academy-prospect">
+    <div className={cn('cf-card flex flex-col gap-3 p-4', gem && 'ring-1 ring-club-accent/50', p.icon && 'ring-2 ring-[#f5c542]/70 shadow-[0_0_24px_rgba(245,197,66,.25)]')} data-testid="academy-prospect">
       <div className="flex items-start gap-3">
         <OvrBadge value={p.overall} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span className="truncate font-bold">{p.name}</span>
-            {gem && (
+            <IconBadge player={p} />
+            {gem && !p.icon && (
               <span title="Joia da base (potencial 90+)" className="inline-flex items-center gap-1 rounded-full bg-club-accent/15 px-1.5 py-0.5 text-[10px] font-bold text-club-accent uppercase">
                 <Gem className="size-3" /> Joia
               </span>
