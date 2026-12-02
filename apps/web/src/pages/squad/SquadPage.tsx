@@ -25,7 +25,9 @@ import { AvailabilityBadges, useHumanStatus, type PlayerStatus } from '@/compone
 import { StaminaBar } from '@/components/game/StaminaBar';
 import { contractInfo, contractTone, ContractRenew, ForSaleBadge, ListForSaleButton, LoanListBadge, LoanOfferButton, monthsLabel, useLoanListed, useTransferListed } from '@/components/game/market';
 import { ClubMini, useClubMeta } from '@/pages/market/common';
-import { loansOf, playerCareer } from '@cosmicfut/engine';
+import { loansOf, playerCareer, type SeasonState } from '@cosmicfut/engine';
+import { ensureBundles, squadOf } from '@/data/squads';
+import { clubLabel } from '@/components/game/status';
 import { humanSeasonLabel } from '@/season/view';
 
 type SortKey = 'position' | 'name' | 'age' | 'nationality' | 'overall' | 'potential' | 'games' | 'goals' | 'assists' | 'traits' | 'wage' | 'value' | 'contract' | 'status';
@@ -142,6 +144,24 @@ export function SquadPage() {
   };
 
   const selected = selectedId ? (players.find((p) => p.id === selectedId) ?? null) : null;
+  // (02/12) jogador emprestado aberto pelo quadro "Emprestados" (está no elenco do clube que recebeu)
+  const [loanedId, setLoanedId] = useState<string | null>(null);
+  const [, bumpLoaned] = useState(0);
+  const openLoaned = useCallback((id: string) => {
+    const holder = useSeason.getState().save?.season.market?.moves[id];
+    if (!holder) return;
+    void ensureBundles([holder]).then(() => { setLoanedId(id); bumpLoaned((n) => n + 1); });
+  }, []);
+  const loaned = useMemo(() => {
+    const holder = loanedId ? season?.market?.moves[loanedId] : undefined;
+    if (!loanedId || !holder) return null;
+    const live = squadOf(holder).find((p) => p.id === loanedId);
+    if (live) return live;
+    // elenco do clube ainda não montado: a foto do mercado com o overall corrente
+    const snap = season?.market?.players[loanedId];
+    const evo = season?.career?.evo[loanedId];
+    return snap ? { ...snap, overall: evo !== undefined ? Math.round(evo) : snap.overall } : null;
+  }, [loanedId, season]);
   const closeDrawer = useCallback(() => setSelectedId(null), []);
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
   const captain = lineup?.captainId ? byId.get(lineup.captainId) : undefined;
@@ -276,7 +296,7 @@ export function SquadPage() {
       </motion.div>
 
       {/* Tabela */}
-      <LoanedOut clubId={bundle.club.id} />
+      <LoanedOut clubId={bundle.club.id} onOpen={openLoaned} />
 
       <motion.div variants={fadeUp}>
         <Card className="overflow-hidden px-1.5 sm:px-2">
@@ -357,6 +377,13 @@ export function SquadPage() {
             <ContractRenew player={selected} clubId={bundle.club.id} />
           </div>
         ) : undefined}
+      />
+      <PlayerDrawer
+        player={loaned}
+        onClose={() => setLoanedId(null)}
+        countries={countries}
+        traits={traits}
+        actions={loaned && season ? <LoanInfo season={season} clubId={bundle.club.id} player={loaned} /> : undefined}
       />
     </motion.div>
   );
@@ -513,7 +540,7 @@ function sortPlayers(
 }
 
 /** (19/11) Seus jogadores emprestados a outros clubes e quando voltam (some se não houver nenhum). */
-function LoanedOut({ clubId }: { clubId: string }) {
+function LoanedOut({ clubId, onOpen }: { clubId: string; onOpen: (id: string) => void }) {
   const season = useSeason((s) => s.save?.season);
   const clubMeta = useClubMeta();
   const m = season?.market;
@@ -531,7 +558,10 @@ function LoanedOut({ clubId }: { clubId: string }) {
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {out.map(({ id, c, name, holder }) => (
             <li key={id} className="flex min-w-0 items-center gap-1.5" data-testid="loaned-out-row">
-              <span className="truncate font-semibold">{name}</span>
+              {/* (02/12) clicar abre a ficha com a evolução no empréstimo e o contrato */}
+              <button type="button" onClick={() => onOpen(id)} className="cursor-pointer truncate font-semibold underline-offset-2 hover:text-club-accent hover:underline" title={`Ver evolução e contrato de ${name}`}>
+                {name}
+              </button>
               <span className="text-fg-subtle">→</span>
               {holder ? <ClubMini id={holder} meta={clubMeta} withName className="max-w-[10rem] text-[12px]" /> : null}
               <span className="text-[11px] whitespace-nowrap text-fg-muted">volta em {c.loanUntil ? fmtDate(c.loanUntil) : '—'}</span>
@@ -540,5 +570,37 @@ function LoanedOut({ clubId }: { clubId: string }) {
         </ul>
       </Card>
     </motion.div>
+  );
+}
+
+/** (02/12) Empréstimo de um jogador seu: evolução desde que saiu e o contrato (com você e com quem o recebeu). */
+function LoanInfo({ season, clubId, player }: { season: SeasonState; clubId: string; player: Player }) {
+  const m = season.market;
+  const k = m?.contracts[player.id];
+  const holder = m?.moves[player.id];
+  // overall na saída: o registro do empréstimo (ou a foto do mercado)
+  const out = m?.history.find((r) => r.playerId === player.id && r.kind === 'loan' && r.fromClubId === clubId);
+  const ovr0 = out?.overall ?? m?.players[player.id]?.overall ?? player.overall;
+  const since = out?.date ?? k?.since;
+  const gain = player.overall - ovr0;
+  const own = contractInfo(season, player, clubId);
+  return (
+    <div className="basis-full space-y-2 text-xs" data-testid="loan-info">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-fg-muted">Saiu{since ? ` em ${fmtDate(since)}` : ''} com</span>
+        <b className="tabular">{ovr0}</b>
+        <span className="text-fg-subtle">→ hoje</span>
+        <b className="tabular">{player.overall}</b>
+        <span className={cn('tabular font-bold', gain > 0 ? 'text-success' : gain < 0 ? 'text-danger' : 'text-fg-muted')}>{gain > 0 ? `+${gain}` : gain}</span>
+        <span className="text-fg-subtle">· potencial {player.potential}</span>
+      </div>
+      <div className="grid grid-cols-1 gap-1 rounded-xl border border-line bg-surface-2/40 p-2.5 sm:grid-cols-2">
+        <div><span className="text-fg-muted">Emprestado ao </span><b>{holder ? clubLabel(holder) : '—'}</b></div>
+        <div><span className="text-fg-muted">Volta em </span><b>{k?.loanUntil ? fmtDate(k.loanUntil) : '—'}</b></div>
+        <div><span className="text-fg-muted">Contrato com você até </span><b className={own ? contractTone(own.months) : ''}>{own ? fmtDate(own.end) : '—'}</b>{own && <span className="text-fg-subtle"> ({monthsLabel(own.months)})</span>}</div>
+        <div><span className="text-fg-muted">Salário </span><b>{fmtMoney(player.wage)}/mês</b><span className="text-fg-subtle"> · {k?.wageShare ?? 100}% pago por eles</span></div>
+        {k?.purchaseOption !== undefined && <div className="sm:col-span-2"><span className="text-fg-muted">Opção de compra: </span><b>{fmtMoney(k.purchaseOption)}</b></div>}
+      </div>
+    </div>
   );
 }
