@@ -24,7 +24,7 @@ import type {
 } from '@cosmicfut/shared';
 import { forgetCareer, rememberCareer, savedCareer } from '@/online/careers';
 import type {
-  Fixture, MatchCommand, MatchConfig, MatchEvent, MatchResult, MatchState, SeasonState, SeasonSummary, Side, WorldState,
+  Fixture, MatchCommand, MatchConfig, MatchEvent, MatchResult, MatchState, SeasonState, SeasonSummary, Side, TransferRecord, WorldState,
 } from '@cosmicfut/engine';
 import { normalizePresets } from '@cosmicfut/engine';
 import { careerBaseFor, loadMarketSquads } from '@/career/data';
@@ -555,6 +555,13 @@ export const useOnline = create<OnlineStore>()((set, get) => {
         const ok = o.status === 'completed';
         get().toast({ kind: ok ? 'success' : 'info', title: ok ? 'Proposta aceita!' : 'Proposta recusada', text: `${o.player.name} · ${o.fromName}${ok ? ` · ${fmtMoney(o.fee)}` : o.log.at(-1)?.text ? ` · ${o.log.at(-1)!.text}` : ''}` });
       }
+    }
+    // (01/12) jogador meu voltando de empréstimo (fim do prazo ou chamado de volta)
+    const key = (r: TransferRecord) => `${r.playerId}|${r.date}|${r.kind}`;
+    const seen = new Set((prev.market?.history ?? []).slice(0, 200).map(key));
+    for (const r of next.market.history.slice(0, 50)) {
+      if (r.kind !== 'loan-return' || r.toClubId !== me || seen.has(key(r))) continue;
+      get().toast({ kind: 'info', title: 'Voltou de empréstimo', text: `${r.playerName} voltou do ${r.fromName} e já está no seu elenco.` });
     }
   };
 

@@ -39,3 +39,28 @@ describe('empréstimo com prazo', () => {
     expect(long >= want).toBe(true);
   });
 });
+
+describe('(01/12) volta de empréstimo avisa o técnico', () => {
+  it('quando o prazo acaba, o jogador volta e chega um e-mail na caixa de entrada', async () => {
+    const { coachDay } = await import('../src/season/coach');
+    const { advanceDay } = await import('../src/season/season');
+    const data = loadData();
+    const base = loadBase();
+    const human = 'santos';
+    const c = createCareer({ data, humanClubIds: [human], season: 2026, seed: 'volta', squads: base, options: { coachCareer: true } });
+    const w = worldSquads(c.world, base);
+    let s = JSON.parse(JSON.stringify(c.state)) as typeof c.state;
+    const p = careerSquads(s, w)(human).slice().sort((a, b) => a.age - b.age)[0];
+    applyTransfer(s, { player: p, fromClubId: human, toClubId: 'saopaulo-bra', fee: 0, wage: p.wage, years: 1, kind: 'loan', loan: { wageShare: 100, months: 6 } });
+    s.market!.contracts[p.id].loanUntil = '2026-01-05';
+    while (s.date <= '2026-01-07') {
+      const r = advanceDay(s, w, {}, { inPlace: true });
+      s = r.state;
+      coachDay(c.world, s, r.played, { data });
+    }
+    expect(s.market!.history.some((x) => x.kind === 'loan-return' && x.playerId === p.id && x.toClubId === human)).toBe(true);
+    const mailMsg = c.world.coach!.inbox.find((m) => m.subject === `${p.name} voltou de empréstimo`);
+    expect(mailMsg).toBeDefined();
+    expect(mailMsg!.read).toBe(false);
+  }, 300_000);
+});

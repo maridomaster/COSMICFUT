@@ -809,6 +809,12 @@ function fanTransfers(cc: CoachCareer, state: SeasonState, clubId: string, day: 
   for (const t of state.market?.history ?? []) {
     if (t.date < day) break;
     if (t.date !== day) continue;
+    // (01/12) jogador do clube voltando de empréstimo: aviso na caixa de entrada
+    if (t.kind === 'loan-return' && t.toClubId === clubId) {
+      mail(cc, day, 'Departamento de futebol', `${t.playerName} voltou de empréstimo`,
+        `${t.playerName} (${t.position}, overall ${t.overall}) ${t.via === 'recall' ? 'foi chamado de volta do' : 'terminou o empréstimo no'} ${t.fromName} e já está à disposição no elenco.`, 'info', { tone: 'neutral', clubId });
+      continue;
+    }
     const craque = t.overall >= 82, estrela = t.overall >= 76;
     if (!estrela) continue;
     if (t.toClubId === clubId && t.kind !== 'loan-return') {

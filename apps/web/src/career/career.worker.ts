@@ -541,6 +541,9 @@ async function handle(m: ToWorker): Promise<void> {
       const total = jobless ? 120 : Math.max(1, m.mode === 'end' ? (last ? dayMs(s.date, last) + 1 : 1) : target ? dayMs(s.date, target) : last ? dayMs(s.date, last) + 1 : 7);
       const offers0 = pendingOffers(s);
       const done0 = finishedMine(s);
+      // (01/12) voltas de empréstimo já conhecidas ao começar a avançar
+      const day0 = s.date;
+      const backs0 = new Set((s.market?.history ?? []).filter((x) => x.kind === 'loan-return').slice(0, 50).map((x) => `${x.playerId}|${x.date}`));
       for (;;) {
         // (Etapa 1) virada regional devida: sem humano na região (ou técnico desempregado) é automática; com humano,
         // para no fim de temporada (renovações). Vem antes do dia de jogo: nada se joga depois do fim do trecho.
@@ -594,6 +597,13 @@ async function handle(m: ToWorker): Promise<void> {
             const comp = s.competitions.find((c) => c.id === done)!;
             reason = 'news';
             note = comp.championId === humanId ? `Campeão: ${comp.name}!` : `${comp.name} encerrado.`;
+            break;
+          }
+          // (01/12) jogador do humano voltando de empréstimo: para e avisa
+          const back = s.market?.history.find((x) => x.kind === 'loan-return' && x.toClubId === humanId && x.date >= day0);
+          if (back && !backs0.has(`${back.playerId}|${back.date}`)) {
+            reason = 'news';
+            note = `${back.playerName} voltou de empréstimo (${back.fromName}) e já está no seu elenco.`;
             break;
           }
           const offer = [...pendingOffers(s)].find((id) => !offers0.has(id));
