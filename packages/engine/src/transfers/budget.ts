@@ -34,6 +34,14 @@ export const BUDGET = {
   step: 50_000,
 };
 
+/**
+ * (02/12) Orçamento de transferências fixo no INÍCIO da carreira para alguns clubes (pedido do Renan). Nas temporadas
+ * seguintes vale a fórmula da diretoria.
+ */
+export const START_TRANSFER_BUDGET: Record<string, number> = {
+  arsenal: 270_000_000,
+};
+
 const r50k = (v: number) => Math.round(v / 50_000) * 50_000;
 const r1k = (v: number) => Math.round(v / 1000) * 1000;
 
@@ -43,11 +51,12 @@ export function budgetsApply(state: SeasonState, clubId: string): boolean {
 }
 
 /** Orçamentos que a diretoria define agora (caixa, receita e teto do perfil). */
-export function deriveBudget(state: SeasonState, clubId: string): ClubBudget {
+export function deriveBudget(state: SeasonState, clubId: string, start = false): ClubBudget {
   const bal = Math.max(0, state.clubs[clubId]?.balance ?? 0);
   const info = state.clubInfo?.[clubId];
   const R = info?.revenue ?? 0;
-  const transfer = Math.max(0, r50k(Math.min(bal - BUDGET.cashReserve * R, bal * BUDGET.cashShare + R * BUDGET.revenueShare)));
+  const fixed = start ? START_TRANSFER_BUDGET[clubId] : undefined;
+  const transfer = fixed ?? Math.max(0, r50k(Math.min(bal - BUDGET.cashReserve * R, bal * BUDGET.cashShare + R * BUDGET.revenueShare)));
   const wage = r1k((info?.wageCeiling ?? 0) / 12);
   return { transfer, wage, baseTransfer: transfer, baseWage: wage, since: state.date };
 }
@@ -97,7 +106,8 @@ export function carryBudgets(state: SeasonState, carry: SeasonState | undefined,
     const prev = carry?.clubs[id]?.budget;
     const region = regionOfClub(state, id);
     const keep = !!prev && (!opens || cycleOfRegion(region) !== opens);
-    state.clubs[id].budget = keep ? { ...prev! } : deriveBudget(state, id);
+    // clube ainda sem orçamento = início da carreira
+    state.clubs[id].budget = keep ? { ...prev! } : deriveBudget(state, id, !prev);
     syncCeiling(state, id);
   }
 }
