@@ -48,9 +48,10 @@ export function IconBadge({ player, size = 'sm', className }: { player: Pick<Pla
   return (
     <span
       title="Ícone: regen de uma lenda do futebol"
+      aria-label="Ícone"
       className={cn(
-        'inline-flex shrink-0 items-center gap-1 rounded-full font-black tracking-wider text-[#3b2a00] uppercase',
-        size === 'lg' ? 'h-6 px-2.5 text-[11px]' : 'h-[18px] px-1.5 text-[9px]',
+        'inline-flex shrink-0 items-center justify-center rounded-full text-[#3b2a00]',
+        size === 'lg' ? 'size-6' : 'size-[18px]',
         className,
       )}
       style={{
@@ -59,7 +60,7 @@ export function IconBadge({ player, size = 'sm', className }: { player: Pick<Pla
       }}
       data-testid="icon-badge"
     >
-      <Crown className={size === 'lg' ? 'size-3.5' : 'size-3'} strokeWidth={2.5} /> Ícone
+      <Crown className={size === 'lg' ? 'size-3.5' : 'size-3'} strokeWidth={2.5} />
     </span>
   );
 }
