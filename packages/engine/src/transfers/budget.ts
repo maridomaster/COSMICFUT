@@ -39,7 +39,6 @@ export const BUDGET = {
  * seguintes vale a fórmula da diretoria.
  */
 export const START_TRANSFER_BUDGET: Record<string, number> = {
-  arsenal: 270_000_000,
 };
 
 const r50k = (v: number) => Math.round(v / 50_000) * 50_000;
