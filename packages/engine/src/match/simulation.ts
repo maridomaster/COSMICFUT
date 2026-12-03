@@ -106,6 +106,9 @@ const VALID_TEMPO = ['slow', 'normal', 'fast'];
 const VALID_PRESS = ['low', 'medium', 'high'];
 const VALID_PASS = ['short', 'mixed', 'direct'];
 
+/** (03/12) vantagem dos ícones: +5% na finalização do atacante e −5% de gols sofridos com defensor/goleiro ícone */
+const ICON_EDGE = 1.05;
+
 export class MatchSimulation implements MatchSimulationApi {
   readonly state: MatchState;
   private readonly cfg: MatchConfig;
@@ -621,7 +624,11 @@ export class MatchSimulation implements MatchSimulationApi {
     this.momentum(P, 0.1);
     const finish = 1 + (inf.p.overall - 75) * COEF.finishK + (kind === 'header' ? inf.head : inf.fin) + inf.goal;
     const gkMod = clamp(1 - (D.gk - 75) * COEF.gkK, 0.55, 1.6);
-    const pGoal = clamp(xg * finish * gkMod, 0.005, 0.92);
+    // (03/12) ÍCONES (regens de lendas): atacante ícone finaliza 5% melhor; goleiro/defensor ícone em campo faz o time
+    // tomar 5% menos (não acumula entre vários ícones)
+    const iconAtt = inf.p.icon ? ICON_EDGE : 1;
+    const iconDef = D.onPitch.some((l) => D.info.get(l.id)?.p.icon && (this.role(D, l) === 'GK' || ROLE_W[this.role(D, l)].def >= 0.6)) ? 1 / ICON_EDGE : 1;
+    const pGoal = clamp(xg * finish * gkMod * iconAtt * iconDef, 0.005, 0.92);
     const pOn = clamp(Math.max(pGoal + 0.08, 0.27 + 0.8 * xg + (inf.p.overall - 75) * 0.004), 0, 0.97);
     const u = r.next();
     const gkId = D.gkId;
