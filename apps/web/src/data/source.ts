@@ -38,7 +38,9 @@ export function indexCrestPaths(e: Pick<ClubIndexEntry, 'id' | 'crestMini'>): st
 }
 
 async function fetchJson<T>(path: string): Promise<T> {
-  const res = await fetch(dataUrl(path), { headers: { Accept: 'application/json' } });
+  // (02/12) 'no-cache': sempre confere com o servidor (ETag → 304 barato); sem isso o GitHub Pages deixa o navegador
+  // usar o arquivo antigo por até 10 min depois de uma atualização dos dados
+  const res = await fetch(dataUrl(path), { headers: { Accept: 'application/json' }, cache: 'no-cache' });
   if (!res.ok) throw new Error(`${res.status} ${path}`);
   // O dev server do Vite pode responder index.html (200) para caminhos inexistentes.
   const type = res.headers.get('content-type') ?? '';
