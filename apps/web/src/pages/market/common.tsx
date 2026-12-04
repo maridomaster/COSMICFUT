@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { motion } from 'motion/react';
 import type { ClubIndexEntry, Country, Player } from '@cosmicfut/shared';
-import { baseClubOf, currentClubOf, type ExternalClubInfo, type SeasonState } from '@cosmicfut/engine';
+import { baseClubOf, currentClubOf, ownerClubOf, type ExternalClubInfo, type SeasonState } from '@cosmicfut/engine';
 import { useClubIndex } from '@/data/hooks';
 import { cachedBundle, ensureBundles, squads } from '@/data/squads';
 import { EASE_OUT } from '@/lib/motion';
@@ -58,6 +58,8 @@ export interface ResolvedPlayer {
   player: Player;
   /** clube atual efetivo ('' = livre) */
   clubId: string;
+  /** (03/12) clube DONO: o que cedeu, se ele está emprestado (é com ele que se negocia); senão = clubId */
+  ownerId: string;
   /** dados do vendedor quando ele não está na temporada */
   sellerInfo?: ExternalClubInfo;
 }
@@ -70,7 +72,8 @@ export interface ResolvedPlayer {
 export async function resolvePlayer(state: SeasonState, id: string): Promise<ResolvedPlayer | null> {
   const base = baseClubOf(id);
   const clubId = currentClubOf(state, id);
-  await ensureBundles([base, clubId].filter(Boolean));
+  const ownerId = ownerClubOf(state, id);
+  await ensureBundles([...new Set([base, clubId, ownerId])].filter(Boolean));
   const raw = state.market?.players[id] ?? cachedBundle(base)?.players.find((p) => p.id === id);
   // carreira: idade/overall/salário evoluídos (WorldState + evolução mensal) vêm do elenco efetivo;
   // o bundle completa traits/lado/flags (o players-market não tem)
@@ -81,11 +84,11 @@ export async function resolvePlayer(state: SeasonState, id: string): Promise<Res
     : (raw ?? live);
   if (!player) return null;
   let sellerInfo: ExternalClubInfo | undefined;
-  if (clubId && !state.clubs[clubId]) {
-    const c = cachedBundle(clubId)?.club;
+  if (ownerId && !state.clubs[ownerId]) {
+    const c = cachedBundle(ownerId)?.club;
     if (c) sellerInfo = { name: c.name, reputation: c.reputation, division: c.division ?? 1, balance: c.finances.balance, capacity: c.stadium.capacity };
   }
-  return { player, clubId, sellerInfo };
+  return { player, clubId, ownerId, sellerInfo };
 }
 
 /** Barra comparativa (jogador alvo × seu titular). */

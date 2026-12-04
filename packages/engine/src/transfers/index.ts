@@ -1,5 +1,5 @@
 export {
-  MARKET, FREE, transferWindow, baseClubOf, currentClubOf, effectiveSquad, marketSquads, freeAgents, contractEnd, defaultContractEnd,
+  MARKET, FREE, transferWindow, baseClubOf, currentClubOf, ownerClubOf, effectiveSquad, marketSquads, freeAgents, contractEnd, defaultContractEnd,
   createMarket, ensureMarket, countByPosition, squadStrength, marketSquadsCache, marketWindow, contractSeasonOf, type Squads,
   wageShareOf, loanOutWages, loanOutWage, clubWageBill, emptyTally,
 } from './market';

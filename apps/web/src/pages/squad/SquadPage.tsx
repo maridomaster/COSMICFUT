@@ -383,7 +383,12 @@ export function SquadPage() {
         onClose={() => setLoanedId(null)}
         countries={countries}
         traits={traits}
-        actions={loaned && season ? <LoanInfo season={season} clubId={bundle.club.id} player={loaned} /> : undefined}
+        actions={loaned && season ? (
+          <>
+            <LoanInfo season={season} clubId={bundle.club.id} player={loaned} />
+            <ContractRenew player={loaned} clubId={bundle.club.id} />
+          </>
+        ) : undefined}
       />
     </motion.div>
   );

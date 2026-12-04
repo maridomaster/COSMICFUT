@@ -103,7 +103,8 @@ export function MarketPage() {
     // (online) 'pending' = minha proposta a outro humano aguardando resposta
     const existing = market?.offers.find((o) => o.playerId === d.player.id && o.toClubId === humanId && (o.status === 'negotiating' || o.status === 'agreed' || o.status === 'pending'));
     setDetail(null);
-    setTarget({ player: d.player, clubId: d.clubId, sellerInfo: d.sellerInfo, offerId: existing?.id });
+    // (03/12) emprestado: negocia com o clube dono
+    setTarget({ player: d.player, clubId: d.ownerId, sellerInfo: d.sellerInfo, offerId: existing?.id });
   };
   // (Mercado e Orçamentos) 'Buscar por Clube': proposta direto da lista do elenco
   const proposeById = (id: string) => {
@@ -113,7 +114,7 @@ export function MarketPage() {
       if (r) startNegotiation(r);
     });
   };
-  const detailBlock = detail && detail.clubId && detail.clubId !== humanId ? negotiationBlock(season, detail.player.id, humanId) : null;
+  const detailBlock = detail && detail.ownerId && detail.ownerId !== humanId ? negotiationBlock(season, detail.player.id, humanId) : null;
 
   const tabs: { key: TabKey; label: string; icon: ReactNode; badge?: number }[] = [
     { key: 'buscar', label: 'Buscar', icon: <Search /> },
@@ -127,7 +128,7 @@ export function MarketPage() {
     { key: 'movimentacoes', label: 'Movimentações', icon: <History /> },
   ];
 
-  const mine = detail ? detail.clubId === humanId : false;
+  const mine = detail ? detail.ownerId === humanId : false;
   const comparison = useMemo(() => {
     if (!detail || mine) return null;
     const samePos = players.filter((p) => p.position === detail.player.position);

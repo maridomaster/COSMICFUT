@@ -89,6 +89,15 @@ export function currentClubOf(state: SeasonState, playerId: string): string {
   return m !== undefined ? m : baseClubOf(playerId);
 }
 
+/**
+ * (03/12) Clube DONO do jogador: o que cedeu, se ele está emprestado; senão o clube atual. Propostas de compra vão para
+ * o dono, não para quem só tem o empréstimo.
+ */
+export function ownerClubOf(state: SeasonState, playerId: string): string {
+  const c = state.market?.contracts[playerId];
+  return c?.kind === 'loan' && c.loanFrom ? c.loanFrom : currentClubOf(state, playerId);
+}
+
 export function isHumanClub(state: SeasonState, clubId: string): boolean {
   return state.humanClubIds.includes(clubId);
 }

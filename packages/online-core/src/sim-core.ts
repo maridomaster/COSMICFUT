@@ -13,7 +13,7 @@ import { fromUtf8, gunzip, gzip, utf8 } from './platform.ts';
 import type { ClubBundle, NamePool, Player } from '@cosmicfut/shared';
 import {
   advanceDay, applyTransfer, baseClubOf, buildTeamInput, careerNamePoolCodes, careerSquads, createCareer,
-  currentClubOf, expiringContracts, fixtureMatchRules, fmtMoneyShort, FREE, makeOffer, migrateCareer, nextSeason, proposeContract, releasePlayer, promoteProspect, releaseProspect, setTraining, setTicketPrice, takeLoan, repayLoan, expandStadium, payOffLuva, signSponsor, declineSponsor,
+  currentClubOf, ownerClubOf, expiringContracts, fixtureMatchRules, fmtMoneyShort, FREE, makeOffer, migrateCareer, nextSeason, proposeContract, releasePlayer, promoteProspect, releaseProspect, setTraining, setTicketPrice, takeLoan, repayLoan, expandStadium, payOffLuva, signSponsor, declineSponsor,
   renewalDemand, respondToOffer, rolloverSeason, seasonOver, setTransferListed, withdrawOffer, worldSquads,
   autoTurnoverDue, isLegacyCareer, marketWindow, scopeNamePoolCodes, turnoverDue,
   counterIncoming, exercisePurchaseOption, recallLoan, releaseClauseOf, renewContract, setLoanListed, computeStandings, TimeSkip,
@@ -864,7 +864,8 @@ export class CareerSimulator {
       case 'offer': {
         const res = this.resolvePlayer(s0, sq, a.playerId);
         if (!res) return fail('Jogador não encontrado.');
-        const seller = res.clubId;
+        // (03/12) emprestado: a proposta vai para o clube dono
+        const seller = ownerClubOf(s0, a.playerId);
         if (seller === clubId) return fail('O jogador já é do seu clube.');
         const fee = a.clause && seller ? releaseClauseOf(s0, res.player, seller) : Math.max(0, Math.round(a.fee));
         if (seller !== FREE && a.kind !== 'precontract') {
@@ -884,7 +885,7 @@ export class CareerSimulator {
         // negociação aberta com o mesmo jogador: continua (o cliente pode não ter mandado o offerId)
         offerId ??= m.offers.find((o) => o.playerId === a.playerId && o.toClubId === clubId && o.status === 'negotiating')?.id;
         const r = makeOffer(s0, sq, { buyerId: clubId, player: res.player, fee, kind: a.kind, offerId, sellerInfo: this.sellerInfo(s0, seller), loan: a.loan, clause: a.clause });
-        return this.commit(c, s0, r, [clubId, seller]);
+        return this.commit(c, s0, r, [...new Set([clubId, seller, res.clubId])]);
       }
       case 'contract': {
         let base = s0;
@@ -915,7 +916,7 @@ export class CareerSimulator {
         const r = proposeContract(base, baseSq, { offerId: o.id, wage: a.wage, years: a.years, luva, releaseClause: a.releaseClause, sellerInfo: this.sellerInfo(base, o.fromClubId) });
         // erro numa negociação de livre recém-aberta: descarta a abertura também
         if (r.error && base !== s0) return fail(r.error);
-        return this.commit(c, s0, r, [clubId, o.fromClubId]);
+        return this.commit(c, s0, r, [...new Set([clubId, o.fromClubId, currentClubOf(s0, o.playerId)])].filter((x) => x !== FREE));
       }
       case 'respond': {
         const o = findOffer(a.offerId);
@@ -1086,8 +1087,8 @@ export class CareerSimulator {
       return out;
     };
     if (!marketWindow(s, o.fromClubId).open) return expire('A janela fechou; a proposta expirou.');
-    if (currentClubOf(s, o.playerId) !== o.fromClubId) return expire('O jogador já não está no clube.');
-    if (sq(o.fromClubId).length - 1 < m.rules.minSquad) return fail(`O elenco não pode ficar com menos de ${m.rules.minSquad} jogadores.`);
+    if (ownerClubOf(s, o.playerId) !== o.fromClubId) return expire('O jogador já não está no clube.');
+    if (sq(o.fromClubId).some((p) => p.id === o.playerId) && sq(o.fromClubId).length - 1 < m.rules.minSquad) return fail(`O elenco não pode ficar com menos de ${m.rules.minSquad} jogadores.`);
     if (sq(o.toClubId).length >= m.rules.maxSquad) return expire(`O elenco do ${o.toName} está cheio.`);
     const buyerBal = s.clubs[o.toClubId]?.balance ?? 0;
     const buyerCredit = Math.max(m.rules.overdraft, s.clubInfo?.[o.toClubId]?.creditLimit ?? 0);

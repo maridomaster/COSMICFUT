@@ -17,7 +17,7 @@
 import type { Player } from '@cosmicfut/shared';
 import type { LoanTerms, PreContract, SeasonState, TransferKind, TransferOffer, TransferRecord } from '../contract';
 import {
-  baseClubOf, clubName, contractSeasonOf, currentClubOf, emptyTally, fmtMoneyPt, FREE, isHumanClub, ledgerOf, MARKET,
+  baseClubOf, clubName, contractSeasonOf, currentClubOf, ownerClubOf, emptyTally, fmtMoneyPt, FREE, isHumanClub, ledgerOf, MARKET,
   marketWindow, type Squads,
 } from './market';
 import { cycleEnd, cycleOfRegion, cycleSeason, defaultLoanUntil, regionOfClub } from '../season/timeline';
@@ -372,8 +372,11 @@ function validateBuyer(state: SeasonState, squads: Squads, buyerId: string, fee:
 export function makeOffer(input: SeasonState, squads: Squads, req: OfferRequest): MarketResult {
   if (!input.market) return { state: input, error: 'Mercado não inicializado.' };
   const player = req.player;
-  const sellerId = currentClubOf(input, player.id);
+  // (03/12) emprestado: a proposta vai para o clube DONO (não para quem só tem o empréstimo)
+  const sellerId = ownerClubOf(input, player.id);
   if (sellerId === req.buyerId) return { state: input, error: 'O jogador já é do seu clube.' };
+  const onLoan = sellerId !== currentClubOf(input, player.id);
+  if (onLoan && req.kind === 'loan') return { state: input, error: `${player.name} já está emprestado: só dá para fazer proposta de compra ao ${clubName(input, sellerId, req.sellerInfo)}.` };
   // (Etapa 5) pré-contrato não depende do clube (nem de um dono humano): a conversa é direto com o jogador
   if (sellerId !== FREE && isHumanClub(input, sellerId) && req.kind !== 'precontract') return { state: input, error: 'Negociação entre clubes humanos não suportada.' };
   const kind: TransferKind = sellerId === FREE ? 'free' : (req.kind ?? 'transfer');
@@ -506,7 +509,7 @@ export interface ContractRequest {
 export function proposeContract(input: SeasonState, squads: Squads, req: ContractRequest): MarketResult {
   const o0 = input.market?.offers.find((o) => o.id === req.offerId);
   if (!o0 || o0.status !== 'agreed') return { state: input, error: 'Não há acordo com o clube para esta negociação.' };
-  if (currentClubOf(input, o0.playerId) !== o0.fromClubId) return { state: input, error: 'O jogador já não está no mesmo clube.' };
+  if (ownerClubOf(input, o0.playerId) !== o0.fromClubId) return { state: input, error: 'O jogador já não está no mesmo clube.' };
   const err = validateBuyer(input, squads, o0.toClubId, o0.fee, o0.kind);
   if (err) return { state: input, error: err };
   if (req.releaseClause !== undefined && !(req.releaseClause >= 0)) return { state: input, error: 'Multa rescisória inválida.' };
@@ -641,8 +644,9 @@ function checkSale(state: SeasonState, squads: Squads, offer: TransferOffer): st
   const m = state.market!;
   // (Etapa 5) inscrição: janela da região do COMPRADOR
   if (!marketWindow(state, offer.toClubId).open) return 'A janela do clube comprador fechou; a oferta expirou.';
-  if (currentClubOf(state, offer.playerId) !== offer.fromClubId) return 'O jogador já não está no clube.';
-  if (squads(offer.fromClubId).length - 1 < m.rules.minSquad) return `O elenco não pode ficar com menos de ${m.rules.minSquad} jogadores.`;
+  if (ownerClubOf(state, offer.playerId) !== offer.fromClubId) return 'O jogador já não está no clube.';
+  // emprestado (fora do elenco do dono): vender não diminui o elenco
+  if (squads(offer.fromClubId).some((p) => p.id === offer.playerId) && squads(offer.fromClubId).length - 1 < m.rules.minSquad) return `O elenco não pode ficar com menos de ${m.rules.minSquad} jogadores.`;
   const buyerState = state.clubs[offer.toClubId];
   if (buyerState && buyerState.balance < offer.fee) return `O ${offer.toName} não tem mais caixa para a compra.`;
   return null;
@@ -833,15 +837,17 @@ export function renewalAsk(state: SeasonState, squads: Squads, clubId: string, p
 export function renewContract(input: SeasonState, squads: Squads, clubId: string, playerId: string, wage: number, years: number, releaseClause?: number): MarketResult {
   const m = input.market;
   if (!m) return { state: input, error: 'Mercado não inicializado.' };
-  const p = squads(clubId).find((x) => x.id === playerId);
-  if (!p) return { state: input, error: 'Jogador não está no elenco.' };
   const c = m.contracts[playerId];
+  // (03/12) o dono renova também quem está emprestado a outro clube
+  const lentOut = c?.kind === 'loan' && c.loanFrom === clubId;
+  const p = squads(lentOut ? currentClubOf(input, playerId) : clubId).find((x) => x.id === playerId);
+  if (!p) return { state: input, error: 'Jogador não está no elenco.' };
   if (c?.kind === 'loan' && c.loanFrom !== clubId) return { state: input, error: 'Jogador emprestado: a renovação é com o clube dono.' };
   if (m.preContracts?.[playerId]) return { state: input, error: `${p.name} já assinou pré-contrato com o ${m.preContracts[playerId].toName}.` };
   if (years < 1 || years > 5) return { state: input, error: 'Contratos vão de 1 a 5 anos.' };
   const ask = renewalAsk(input, squads, clubId, p, years);
   if (Math.round(wage) < ask.wage) return { state: input, error: `${p.name} pede ${fmtMoneyPt(ask.wage)}/mês para renovar por ${years} ${years > 1 ? 'anos' : 'ano'}.` };
-  if (isHumanClub(input, clubId)) {
+  if (isHumanClub(input, clubId) && !lentOut) {
     const ck = checkWageCeiling(input, clubId, squads(clubId), Math.round(wage), p.wage);
     if (!ck.ok) return { state: input, error: ceilingError(ck) };
   }
@@ -861,6 +867,17 @@ export function renewInPlace(state: SeasonState, clubId: string, p: Player, wage
   const current = ownerContractEnd(state, p).endsSeason;
   // jogador que já mudou de clube (tem cópia no mercado): a cópia leva o salário novo; no clube de origem, só o contrato
   if (m.players[p.id]) m.players[p.id] = { ...m.players[p.id], wage };
+  // (03/12) emprestado: o empréstimo continua; renova o contrato com o dono (fim e salário)
+  if (prev?.kind === 'loan' && prev.loanFrom === clubId) {
+    m.players[p.id] = { ...(m.players[p.id] ?? p), wage };
+    m.contracts[p.id] = {
+      ...prev, wage,
+      parentEnd: Math.max(current, contractEndsSeason(state, clubId, years)),
+      ...(releaseClause ? { releaseClause: Math.round(releaseClause) } : {}),
+    };
+    (m.tally ??= emptyTally()).renewals++;
+    return;
+  }
   m.contracts[p.id] = {
     wage, endsSeason: Math.max(current, contractEndsSeason(state, clubId, years)), since: state.date, fee: 0, kind: 'renewal',
     ...(releaseClause ? { releaseClause: Math.round(releaseClause) } : prev?.releaseClause ? { releaseClause: prev.releaseClause } : {}),
