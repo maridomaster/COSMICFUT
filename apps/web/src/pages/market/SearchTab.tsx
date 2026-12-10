@@ -16,6 +16,7 @@ import { Input, NativeSelect } from '@/components/ui/input';
 import { DualRange } from '@/components/ui/range';
 import { DeclineArrow, Flag, FootChip, OvrBadge, PositionChip, potentialClass, potentialMaxed } from '@/components/game/bits';
 import { PlayerTierStar } from '@/components/game/TierStar';
+import { LoanTag, loanText, useLoanOf } from '@/components/game/LoanTag';
 import { ClubMini, money, VALUE_STEPS } from './common';
 import { searchMarket, useSearchStatus } from './searchClient';
 import type { MarketRowOut, SearchQuery, SortDir, SortKey } from './searchTypes';
@@ -444,6 +445,8 @@ export function ResultRow({
   trailing?: ReactNode;
 }) {
   const toggle = useGame((s) => s.toggleShortlist);
+  // (10/12) emprestado por outro clube: selo + "Emprestado pelo X até ..."
+  const loan = useLoanOf(r.id, r.clubId);
   return (
     <div role="row" className="group relative h-full">
       <button
@@ -463,6 +466,7 @@ export function ResultRow({
               <PositionChip position={r.pos} className="h-4 w-8 text-[9px]" />
               {r.foot && <FootChip side={r.foot} compact className="h-4 text-[9px]" />}
               <span className="truncate text-sm font-semibold">{r.name}</span>
+              {loan && <LoanTag loan={loan} />}
             </div>
             <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-fg-muted">
               <Flag country={country} />
@@ -497,7 +501,13 @@ export function ResultRow({
             <PlayerTierStar overall={r.ovr} size={14} />
             {r.youth && r.age <= 20 && <span className="rounded bg-success/15 px-1 text-[9px] font-bold text-success">BASE</span>}
           </span>
-          <span className="block truncate text-[10.5px] leading-3.5 text-fg-subtle">{r.clubId ? (clubMeta.get(r.clubId)?.name ?? r.clubId) : 'Sem clube'}</span>
+          <span className="flex min-w-0 items-center gap-1 text-[10.5px] leading-3.5 text-fg-subtle" title={loan ? loanText(loan) : undefined}>
+            {loan && <LoanTag loan={loan} className="px-0.5 text-[8px] leading-3" />}
+            <span className="truncate">
+              {r.clubId ? (clubMeta.get(r.clubId)?.name ?? r.clubId) : 'Sem clube'}
+              {loan && <span className="text-[#38bdf8]"> · dono: {clubMeta.get(loan.from)?.name ?? loan.from}</span>}
+            </span>
+          </span>
         </span>
         <span className="tabular hidden text-right text-[13px] md:block">{r.age}</span>
         <span className="hidden md:flex">

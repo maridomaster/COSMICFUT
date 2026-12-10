@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Crown, History, Sprout, Target, TrendingUp, X, Zap } from 'lucide-react';
+import { Crown, Handshake, History, Sprout, Target, TrendingUp, X, Zap } from 'lucide-react';
 import { honorsOf, playerCareer, STARS, starTier } from '@cosmicfut/engine';
 import { HonorBallIcon, honorTitle } from './HonorBall';
+import { loanText, useLoanOf } from './LoanTag';
 import { TierStarIcon } from './TierStar';
 import { useSeason, useWorld } from '@/store/season';
 import { Segmented } from '@/components/ui/range';
 import { ClubCrest, clubLabel } from './status';
 import type { Country, Player, Trait } from '@cosmicfut/shared';
 import { displayAttributes } from '@/lib/attributes';
-import { cardTierMeta, fmtMoney, overallColor, POSITION_META } from '@/lib/format';
+import { cardTierMeta, fmtDate, fmtMoney, overallColor, POSITION_META } from '@/lib/format';
 import { statusOf } from '@/lib/lineup';
 import { EASE_OUT } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -107,6 +108,10 @@ function PlayerCard({
   const growth = Math.max(0, p.potential - p.overall);
   const [tab, setTab] = useState<'card' | 'carreira'>('card');
   const honors = honorsOf(useSeason((s) => s.save?.season.career?.honors), p.id);
+  // (10/12) emprestado: o clube dono e a volta (jogador seu emprestado: para quem)
+  const loan = useLoanOf(p.id);
+  const loanHolder = useSeason((s) => (loan ? s.save?.season.market?.moves[p.id] ?? '' : ''));
+  const loanIsMine = useSeason((s) => !!loan && !!s.save?.season.humanClubIds.includes(loan.from));
 
   return (
     <div className="pb-8">
@@ -165,6 +170,14 @@ function PlayerCard({
               <span>{p.side === 'L' ? 'Canhoto' : 'Destro'}</span>
             </div>
             {context && <div className="mt-1.5 text-xs text-fg-muted">{context}</div>}
+            {loan && (
+              <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-[#38bdf8]/12 px-2 py-0.5 text-xs font-semibold text-[#38bdf8]" data-testid="loan-info">
+                <Handshake className="size-3.5" />
+                {loanIsMine && loanHolder
+                  ? `Seu jogador, emprestado ao ${clubLabel(loanHolder)}${loan.until ? ` até ${fmtDate(loan.until, { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}`
+                  : loanText(loan)}
+              </div>
+            )}
           </div>
         </div>
         {(starTier(p) || honors.length > 0 || (p.youth && p.age <= 20) || lineup?.captainId === p.id || lineup?.penaltyTakerId === p.id) && (
