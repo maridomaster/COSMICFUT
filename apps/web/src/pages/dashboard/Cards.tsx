@@ -211,11 +211,16 @@ export function FixturesCard({ clubId, fixtures, today, compName, season }: { cl
                 <div className="tabular text-sm font-bold">{fmtDate(f.date, { day: '2-digit' })}</div>
                 <div className="text-[10px] font-semibold text-fg-muted uppercase">{fmtDate(f.date, { month: 'short' })}</div>
               </div>
-              <ClubCrest id={opp} size={24} />
+              {/* (10/12) adversário: abre o elenco dele (Mercado → Buscar por Clube) para inspecionar os jogadores */}
+              <Link to={`/mercado?tab=clube&clube=${encodeURIComponent(opp)}`} title={`Ver o elenco do ${clubLabel(opp)}`} className="shrink-0 transition-transform hover:scale-110">
+                <ClubCrest id={opp} size={24} />
+              </Link>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold">
                   <span className="text-fg-subtle">{home ? 'vs' : '@'} </span>
-                  {clubLabel(opp)}
+                  <Link to={`/mercado?tab=clube&clube=${encodeURIComponent(opp)}`} title={`Ver o elenco do ${clubLabel(opp)}`} className="hover:text-club-accent hover:underline" data-testid="fixture-opponent">
+                    {clubLabel(opp)}
+                  </Link>
                 </div>
                 <div className="truncate text-[11px] text-fg-muted">
                   {season && season.competitions.length > 1 ? (

@@ -29,8 +29,10 @@ let savedClub: string | null = null;
 type SortKey = 'ovr' | 'pos' | 'age' | 'value' | 'wage' | 'contract';
 
 export function ClubSearchTab({
-  season, humanId, clubMeta, countries, onOpen, onPropose,
+  season, humanId, clubMeta, countries, onOpen, onPropose, initialClub,
 }: {
+  /** (10/12) clube a abrir já de cara (link "ver elenco" do adversário nos Próximos jogos) */
+  initialClub?: string | null;
   season: SeasonState;
   humanId: string;
   clubMeta: Map<string, ClubIndexEntry>;
@@ -38,7 +40,8 @@ export function ClubSearchTab({
   onOpen: (id: string) => void;
   onPropose: (id: string) => void;
 }) {
-  const [club, setClubState] = useState<string | null>(savedClub);
+  if (initialClub) savedClub = initialClub;
+  const [club, setClubState] = useState<string | null>(initialClub ?? savedClub);
   const setClub = (id: string | null) => {
     savedClub = id;
     setClubState(id);

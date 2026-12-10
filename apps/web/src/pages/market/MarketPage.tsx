@@ -205,7 +205,7 @@ export function MarketPage() {
       </motion.div>
       <motion.div variants={fadeUp} key={tab}>
         {tab === 'buscar' && <SearchTab filters={filters} setFilters={setFilters} humanId={humanId} balance={balance} countries={countries} clubMeta={clubMeta} onOpen={openPlayer} />}
-        {tab === 'clube' && <ClubSearchTab season={season} humanId={humanId} clubMeta={clubMeta} countries={countries} onOpen={openPlayer} onPropose={proposeById} />}
+        {tab === 'clube' && <ClubSearchTab initialClub={params.get('clube')} season={season} humanId={humanId} clubMeta={clubMeta} countries={countries} onOpen={openPlayer} onPropose={proposeById} />}
         {tab === 'observados' && <ShortlistTab onOpen={openPlayer} countries={countries} clubMeta={clubMeta} moves={market?.moves} />}
         {tab === 'negociacoes' && <NegotiationsTab season={season} humanId={humanId} clubMeta={clubMeta} onContinue={continueOffer} />}
         {tab === 'recebidas' && <IncomingTab season={season} humanId={humanId} clubMeta={clubMeta} onOpen={openPlayer} />}
