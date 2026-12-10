@@ -26,7 +26,7 @@ import { ChangesButton, LiveMatch } from '@/pages/match/Live';
 import { PostMatch } from '@/pages/match/PostMatch';
 import { PreMatch } from '@/pages/match/PreMatch';
 import { MatchViewProvider, type MatchView, type Scorer } from '@/pages/match/view';
-import { Countdown, OtherGames } from './common';
+import { Countdown, OtherGames, OthersCorner } from './common';
 import { LiveRoundButton } from './LiveRound';
 import { ReadyButton } from './ReadyButton';
 
@@ -53,6 +53,8 @@ export function OnlineMatchPage() {
       ) : (
         <LiveMatch top={top} controls={<OnlineControls live={live} />} aside={<PeekOthers excludeId={live.matchId} />} asideLabel="Outros" />
       )}
+      {/* (10/12) placar dos outros técnicos sempre à vista num canto */}
+      <OthersCorner excludeId={live.matchId} />
     </OnlineMatchView>
   );
 }

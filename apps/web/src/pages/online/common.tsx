@@ -399,3 +399,74 @@ export function ChatDock() {
     </>
   );
 }
+
+/* ───────── (10/12) placar dos outros técnicos no canto, durante a partida ───────── */
+
+/**
+ * Placar compacto e fixo no canto inferior esquerdo (fora do menu lateral): as outras partidas de humanos da
+ * rodada, com o técnico, o placar e o minuto. Clique no título recolhe/abre (lembra por navegador).
+ */
+export function OthersCorner({ excludeId }: { excludeId?: string | null }) {
+  const infos = useOnline((s) => s.infos);
+  const players = useOnline((s) => s.room?.players) ?? NO_PLAYERS;
+  const name = useClubName();
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem('cf.othersCorner') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const list = Object.values(infos).filter((m) => m.matchId !== excludeId);
+  if (!list.length) return null;
+  const nick = (id: string | null) => (id ? (players.find((p) => p.playerId === id)?.nickname ?? '') : '');
+  const toggle = () => {
+    setOpen(!open);
+    try {
+      localStorage.setItem('cf.othersCorner', open ? '0' : '1');
+    } catch {
+      /* sem armazenamento */
+    }
+  };
+  return (
+    <div className="fixed bottom-3 left-3 z-40 w-[min(15rem,calc(100vw-1.5rem))] rounded-xl border border-line bg-surface/90 shadow-lg backdrop-blur-md lg:left-[calc(14rem+0.75rem)]" data-testid="others-corner">
+      <button type="button" onClick={toggle} className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold tracking-wide text-fg-muted uppercase" aria-expanded={open}>
+        <Trophy className="size-3.5 text-club-accent" /> Outros técnicos ({list.length})
+        <span className="ml-auto text-fg-subtle">{open ? '–' : '+'}</span>
+      </button>
+      {open && (
+        <ul className="max-h-[40vh] space-y-1 overflow-y-auto px-1.5 pb-1.5">
+          {list.map((m) => {
+            const live = m.status === 'live';
+            const who = [nick(m.homePlayerId), nick(m.awayPlayerId)].filter(Boolean).join(' x ');
+            return (
+              <li key={m.matchId} className="rounded-lg bg-surface-2/60 px-2 py-1">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5">
+                  <span className="flex min-w-0 items-center justify-end gap-1 text-[11px] font-semibold">
+                    <span className="truncate">{name(m.homeClubId, true)}</span>
+                    <IndexCrest id={m.homeClubId} size={14} />
+                  </span>
+                  <span className="tabular rounded bg-black/30 px-1.5 text-xs font-black">
+                    {m.score.home}:{m.score.away}
+                  </span>
+                  <span className="flex min-w-0 items-center gap-1 text-[11px] font-semibold">
+                    <IndexCrest id={m.awayClubId} size={14} />
+                    <span className="truncate">{name(m.awayClubId, true)}</span>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[10px] text-fg-subtle">
+                  <span className="truncate">{who}</span>
+                  <span className={cn('flex shrink-0 items-center gap-1 font-bold', live ? 'text-danger' : '')}>
+                    {live && <span className="size-1.5 animate-pulse rounded-full bg-danger" />}
+                    {m.status === 'live' ? `${m.minute}'` : STATUS_LABEL[m.status]}
+                    {m.penaltyScore && <span className="text-warning"> pên. {m.penaltyScore.home}:{m.penaltyScore.away}</span>}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
