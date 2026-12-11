@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useSearchParams } from 'react-router';
 import { motion } from 'motion/react';
 import { ArrowLeftRight, Ban, Building2, FileClock, Handshake, History, Inbox, Loader2, Search, Star, Tag, UserPlus, Wallet, Users } from 'lucide-react';
-import { MARKET, blockMessage, budgetOf, contractEnd, cycleOfRegion, marketWindow, monthsLeftOf, negotiationBlock, preContractOpen, regionOfClub, releaseClauseOf, seasonLabel, type TransferOffer } from '@cosmicfut/engine';
+import { MARKET, maxSquadOf, blockMessage, budgetOf, contractEnd, cycleOfRegion, marketWindow, monthsLeftOf, negotiationBlock, preContractOpen, regionOfClub, releaseClauseOf, seasonLabel, type TransferOffer } from '@cosmicfut/engine';
 import { useCurrentClub } from '@/app/ClubContext';
 import { useCountryMap, useTraitMap } from '@/data/hooks';
 import { fmtDate, fmtMoney, POSITION_META } from '@/lib/format';
@@ -165,7 +165,7 @@ export function MarketPage() {
                   title={wageProjected !== wageNow ? 'Folha mensal atual → projetada (negociações abertas e lista de venda)' : 'Folha salarial por mês'}
                 />
               )}
-              <MarketKpi icon={<ArrowLeftRight />} label="Elenco" value={players.length} title={`Jogadores no elenco (mínimo ${market?.rules.minSquad ?? 18}, máximo ${market?.rules.maxSquad ?? 32})`} />
+              <MarketKpi icon={<ArrowLeftRight />} label="Elenco" value={players.length} title={`Jogadores no elenco (mínimo ${market?.rules.minSquad ?? 18}, máximo ${maxSquadOf(season, humanId)})`} />
             </>
           }
         />

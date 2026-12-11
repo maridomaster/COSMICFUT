@@ -17,7 +17,7 @@ import {
   renewalDemand, respondToOffer, rolloverSeason, seasonOver, setTransferListed, withdrawOffer, worldSquads,
   autoTurnoverDue, isLegacyCareer, marketWindow, scopeNamePoolCodes, turnoverDue,
   counterIncoming, exercisePurchaseOption, recallLoan, releaseClauseOf, renewContract, setLoanListed, computeStandings, TimeSkip,
-  rebalanceBudgets, transferBudgetError, isFinalFixture, negotiationBlock, blockMessage, noteRejection,
+  rebalanceBudgets, transferBudgetError, isFinalFixture, maxSquadOf, negotiationBlock, blockMessage, noteRejection,
   type CareerData, type CareerOptions, type ContractDecision, type ExternalClubInfo, type Fixture, type Lineup, type TacticPreset, type LoanTerms, type MarketResult,
   type MatchConfig, type MatchResult, type OfferDecision, type RenewTerms, type SeasonState, type SeasonSummary, type Tactic,
   type TransferOffer, type TransferRecord, type WorldState,
@@ -1015,7 +1015,7 @@ export class CareerSimulator {
     if (m.offers.some((o) => o.playerId === player.id && o.toClubId === buyerId && (o.status === 'pending' || o.status === 'negotiating' || o.status === 'agreed'))) {
       return fail('Você já tem uma proposta por este jogador aguardando resposta.');
     }
-    if (sq(buyerId).length >= m.rules.maxSquad) return fail(`O elenco já tem ${m.rules.maxSquad} jogadores (máximo).`);
+    if (sq(buyerId).length >= maxSquadOf(s, buyerId)) return fail(`O elenco já tem ${maxSquadOf(s, buyerId)} jogadores (máximo).`);
     // (Mercado e Orçamentos) dono irritado com propostas insistentes e orçamento de transferências do comprador
     const blk = negotiationBlock(s, player.id, buyerId);
     if (blk) return fail(blockMessage(blk.until));
@@ -1089,7 +1089,7 @@ export class CareerSimulator {
     if (!marketWindow(s, o.fromClubId).open) return expire('A janela fechou; a proposta expirou.');
     if (ownerClubOf(s, o.playerId) !== o.fromClubId) return expire('O jogador já não está no clube.');
     if (sq(o.fromClubId).some((p) => p.id === o.playerId) && sq(o.fromClubId).length - 1 < m.rules.minSquad) return fail(`O elenco não pode ficar com menos de ${m.rules.minSquad} jogadores.`);
-    if (sq(o.toClubId).length >= m.rules.maxSquad) return expire(`O elenco do ${o.toName} está cheio.`);
+    if (sq(o.toClubId).length >= maxSquadOf(s, o.toClubId)) return expire(`O elenco do ${o.toName} está cheio.`);
     const buyerBal = s.clubs[o.toClubId]?.balance ?? 0;
     const buyerCredit = Math.max(m.rules.overdraft, s.clubInfo?.[o.toClubId]?.creditLimit ?? 0);
     if (buyerBal - o.fee < -buyerCredit) return expire(`O ${o.toName} não tem mais caixa para a compra.`);

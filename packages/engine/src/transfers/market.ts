@@ -14,7 +14,10 @@ export const FREE = '';
 /** Parâmetros globais do mercado (ajustáveis). */
 export const MARKET = {
   minSquad: 18,
+  /** elenco máximo dos clubes da IA */
   maxSquad: 32,
+  /** (10/12) elenco máximo dos clubes HUMANOS (a IA continua em `maxSquad`) */
+  humanMaxSquad: 45,
   /** rodadas de negociação com o clube e com o jogador */
   maxRounds: 3,
   /** saldo negativo permitido ao humano (0 = só compra com caixa) */
@@ -100,6 +103,12 @@ export function ownerClubOf(state: SeasonState, playerId: string): string {
 
 export function isHumanClub(state: SeasonState, clubId: string): boolean {
   return state.humanClubIds.includes(clubId);
+}
+
+/** (10/12) Elenco máximo do clube: humanos 45 (`MARKET.humanMaxSquad`), IA a regra do mercado (32). */
+export function maxSquadOf(state: SeasonState, clubId: string): number {
+  const base = state.market?.rules.maxSquad ?? MARKET.maxSquad;
+  return isHumanClub(state, clubId) ? Math.max(base, MARKET.humanMaxSquad) : base;
 }
 
 export function clubName(state: SeasonState, clubId: string, ext?: ClubEconomyInfo): string {

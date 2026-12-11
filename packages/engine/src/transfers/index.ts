@@ -1,7 +1,7 @@
 export {
   MARKET, FREE, transferWindow, baseClubOf, currentClubOf, ownerClubOf, effectiveSquad, marketSquads, freeAgents, contractEnd, defaultContractEnd,
   createMarket, ensureMarket, countByPosition, squadStrength, marketSquadsCache, marketWindow, contractSeasonOf, type Squads,
-  wageShareOf, loanOutWages, loanOutWage, clubWageBill, emptyTally,
+  wageShareOf, loanOutWages, loanOutWage, clubWageBill, emptyTally, maxSquadOf,
 } from './market';
 export {
   clubView, squadRole, askingPrice, evaluateOffer, contractDemand, evaluateContract, playerAppeal, expectedRole, loanRequirements,

@@ -17,7 +17,7 @@
 import type { Player } from '@cosmicfut/shared';
 import type { LoanTerms, PreContract, SeasonState, TransferKind, TransferOffer, TransferRecord } from '../contract';
 import {
-  baseClubOf, clubName, contractSeasonOf, currentClubOf, ownerClubOf, emptyTally, fmtMoneyPt, FREE, isHumanClub, ledgerOf, MARKET,
+  baseClubOf, clubName, contractSeasonOf, currentClubOf, ownerClubOf, emptyTally, fmtMoneyPt, FREE, isHumanClub, ledgerOf, MARKET, maxSquadOf,
   marketWindow, type Squads,
 } from './market';
 import { cycleEnd, cycleOfRegion, cycleSeason, defaultLoanUntil, regionOfClub } from '../season/timeline';
@@ -360,7 +360,7 @@ function validateBuyer(state: SeasonState, squads: Squads, buyerId: string, fee:
   if (isHumanClub(state, buyerId) && buyer.balance - fee < -credit) {
     return `Saldo insuficiente: o caixa é de ${fmtMoneyPt(buyer.balance)}${credit ? ` (limite do cheque especial: ${fmtMoneyPt(-credit)})` : ''}.`;
   }
-  if (kind !== 'precontract' && squads(buyerId).length >= m.rules.maxSquad) return `O elenco já tem ${m.rules.maxSquad} jogadores (máximo).`;
+  if (kind !== 'precontract' && squads(buyerId).length >= maxSquadOf(state, buyerId)) return `O elenco já tem ${maxSquadOf(state, buyerId)} jogadores (máximo).`;
   // (Mercado e Orçamentos) taxas e multas saem do orçamento de transferências do humano
   if (kind !== 'free' && kind !== 'precontract' && isHumanClub(state, buyerId)) {
     const be = transferBudgetError(state, buyerId, fee);
