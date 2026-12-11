@@ -128,7 +128,7 @@ function playSound(key: keyof typeof SOUNDS) {
 }
 
 function useMatchEffects(config: MatchConfig, humanSide: Side, colors: Record<Side, SideTheme>) {
-  const { batch, toast, online } = useMatchView();
+  const { batch, toast, online, openPanel, panel, state } = useMatchView();
   // online: sempre mudo (nenhum som toca no modo online)
   const muted = useGame((s) => s.muted) || online;
   const [flash, setFlash] = useState<{ key: number; side: Side; color: string; color2: string } | null>(null);
@@ -138,6 +138,8 @@ function useMatchEffects(config: MatchConfig, humanSide: Side, colors: Record<Si
     if (!batch || batch.key === seen.current) return;
     seen.current = batch.key;
     const name = (id?: string) => (id ? (players.get(id)?.name ?? '') : '');
+    // (10/12) lesão ou expulsão no seu time (ou expulsão do adversário): pausa sozinha e abre Mudanças
+    let autoPause = false;
     for (const e of batch.events) {
       const side = e.side;
       const mine = side === humanSide;
@@ -152,11 +154,13 @@ function useMatchEffects(config: MatchConfig, humanSide: Side, colors: Record<Si
       } else if (batch.silent) {
         continue;
       } else if (e.type === 'red' || e.type === 'second-yellow') {
-        toast({ kind: 'red', title: 'Expulsão', text: `${name(e.playerId)} (${clubLabel(config[side ?? 'home'].clubId, true)})`, side });
+        toast({ kind: 'red', title: mine ? 'Expulsão no seu time — partida pausada' : 'Expulsão do adversário — partida pausada', text: `${name(e.playerId)} (${clubLabel(config[side ?? 'home'].clubId, true)})`, side });
         if (!muted) playSound('red');
+        autoPause = true;
       } else if (e.type === 'injury') {
-        toast({ kind: 'injury', title: mine ? 'Lesão no seu time' : 'Lesão', text: mine ? `${name(e.playerId)} se machucou — abra Mudanças para substituir.` : name(e.playerId), side });
+        toast({ kind: 'injury', title: mine ? 'Lesão no seu time — partida pausada' : 'Lesão', text: mine ? `${name(e.playerId)} se machucou. Faça a substituição em Mudanças.` : name(e.playerId), side });
         if (!muted) playSound('injury');
+        if (mine) autoPause = true;
       } else if (e.type === 'penalty-awarded') {
         if (!muted) playSound('penalty');
       } else if (e.type === 'half-time') {
@@ -165,6 +169,8 @@ function useMatchEffects(config: MatchConfig, humanSide: Side, colors: Record<Si
         if (!muted) playSound('end');
       }
     }
+    if (autoPause && !batch.silent && !panel && state.phase !== 'finished' && state.phase !== 'penalties') openPanel('changes');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [batch, colors, config, humanSide, muted, players, toast]);
   return flash;
 }
