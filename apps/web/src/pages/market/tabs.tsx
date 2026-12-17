@@ -596,11 +596,9 @@ export function LoansTab({ season, humanId, clubMeta, players }: { season: Seaso
                     <ClubMini id={holder} meta={clubMeta} />
                     <span className="min-w-0 flex-1 truncate font-semibold">{m!.players[id]?.name ?? id}</span>
                     <span className="text-[11px] text-fg-muted">volta em {fmtDate(c.loanUntil!, { day: '2-digit', month: 'short' })} · você paga {100 - (c.wageShare ?? 100)}%</span>
-                    {c.recall && (
-                      <Button size="sm" variant="outline" disabled={busy === id || !!actions.blocked} onClick={() => void run(id, () => actions.recall(id), 'Jogador chamado de volta.')}>
-                        Chamar de volta
-                      </Button>
-                    )}
+                    <Button size="sm" variant="outline" disabled={busy === id || !!actions.blocked} onClick={() => void run(id, () => actions.recall(id), 'Jogador chamado de volta.')}>
+                      Chamar de volta
+                    </Button>
                   </li>
                 );
               })}

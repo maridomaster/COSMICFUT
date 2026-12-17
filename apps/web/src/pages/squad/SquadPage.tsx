@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Crown, FilterX, Search, Target, Users } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Crown, FilterX, Search, Target, Undo2, Users } from 'lucide-react';
 import type { Country, Player, Position, Trait } from '@cosmicfut/shared';
 import { useCurrentClub } from '@/app/ClubContext';
 import { useCountryMap, useTraitMap } from '@/data/hooks';
@@ -25,6 +25,7 @@ import { AvailabilityBadges, useHumanStatus, type PlayerStatus } from '@/compone
 import { StaminaBar } from '@/components/game/StaminaBar';
 import { contractInfo, contractTone, ContractRenew, ForSaleBadge, ListForSaleButton, LoanListBadge, LoanOfferButton, monthsLabel, useLoanListed, useTransferListed } from '@/components/game/market';
 import { ClubMini, useClubMeta } from '@/pages/market/common';
+import { useMarketActions } from '@/pages/market/actions';
 import { loansOf, playerCareer, type SeasonState } from '@cosmicfut/engine';
 import { ensureBundles, squadOf } from '@/data/squads';
 import { clubLabel } from '@/components/game/status';
@@ -589,6 +590,17 @@ function LoanInfo({ season, clubId, player }: { season: SeasonState; clubId: str
   const since = out?.date ?? k?.since;
   const gain = player.overall - ovr0;
   const own = contractInfo(season, player, clubId);
+  const actions = useMarketActions();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // (17/12) chamar de volta a qualquer momento
+  const recall = () => {
+    setBusy(true);
+    void actions.recall(player.id).then((r) => {
+      setBusy(false);
+      setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: `${player.name} voltou para o elenco.` });
+    });
+  };
   return (
     <div className="basis-full space-y-2 text-xs" data-testid="loan-info">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -606,6 +618,12 @@ function LoanInfo({ season, clubId, player }: { season: SeasonState; clubId: str
         <div><span className="text-fg-muted">Salário </span><b>{fmtMoney(player.wage)}/mês</b><span className="text-fg-subtle"> · {k?.wageShare ?? 100}% pago por eles</span></div>
         {k?.purchaseOption !== undefined && <div className="sm:col-span-2"><span className="text-fg-muted">Opção de compra: </span><b>{fmtMoney(k.purchaseOption)}</b></div>}
       </div>
+      {msg && <p className={cn('font-semibold', msg.ok ? 'text-success' : 'text-danger')} role="status">{msg.text}</p>}
+      {!msg?.ok && (
+        <Button size="sm" variant="outline" disabled={busy || !!actions.blocked} onClick={recall} data-testid="loan-recall">
+          <Undo2 /> Chamar de volta agora
+        </Button>
+      )}
     </div>
   );
 }

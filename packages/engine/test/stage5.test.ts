@@ -239,8 +239,10 @@ describe('Etapa 5: empréstimos', () => {
     const back = marketDay(s3, worldSquads(world, base));
     expect(currentClubOf(back, reserve.id)).toBe('palmeiras');
     expect(back.market!.contracts[reserve.id]?.kind ?? 'renewal').not.toBe('loan');
-    // retorno antecipado só se previsto
-    expect(recallLoan(s, sq2, 'palmeiras', reserve.id).error).toMatch(/retorno antecipado/);
+    // (17/12) o dono chama de volta a qualquer momento (sem cláusula)
+    const rc = recallLoan(s, sq2, 'palmeiras', reserve.id);
+    expect(rc.error).toBeUndefined();
+    expect(currentClubOf(rc.state, reserve.id)).toBe('palmeiras');
   });
 });
 

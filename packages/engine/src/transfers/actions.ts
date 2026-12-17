@@ -811,8 +811,7 @@ export function recallLoan(input: SeasonState, squads: Squads, ownerId: string, 
   const m = input.market;
   const c = m?.contracts[playerId];
   if (!m || !c || c.kind !== 'loan' || c.loanFrom !== ownerId) return { state: input, error: 'Este jogador não está emprestado pelo seu clube.' };
-  if (!c.recall) return { state: input, error: 'O empréstimo não prevê retorno antecipado.' };
-  if (!marketWindow(input, ownerId).open) return { state: input, error: 'O retorno antecipado só pode ser feito com a janela aberta.' };
+  // (17/12) o dono pode chamar o jogador de volta a qualquer momento (sem cláusula e fora da janela)
   const holder = currentClubOf(input, playerId);
   const p = squads(holder).find((x) => x.id === playerId) ?? m.players[playerId];
   if (!p) return { state: input, error: 'Jogador não encontrado.' };
